@@ -137,7 +137,7 @@ class PortraitHUD extends Control:
 		txt(str(state.get("rank","RANK —")),Vector2(center,y+65*u),12,Color("91dce4"),1)
 		txt("SCORE",Vector2(right,y+17*u),11,Color("9eb7c5"),2)
 		txt(str(state.get("score",0)),Vector2(right,y+40*u),22,Color("fff1cd"),2)
-		txt("%d km/h"%int(state.get("speed",0)),Vector2(right,y+65*u),13,Color("dce6ee"),2)
+		txt("%d km/h · %d FPS"%[int(state.get("speed",0)),int(state.get("fps",0))],Vector2(right,y+65*u),11,Color("dce6ee"),2)
 		var scores:=standings_rect()
 		card(scores)
 		txt("STANDINGS "+("−" if expanded_scores else "+"),Vector2(scores.position.x+8*u,scores.position.y+18*u),11,Color("91dce4"))
@@ -146,7 +146,7 @@ class PortraitHUD extends Control:
 			var row:Dictionary=rows[i]
 			var row_y:=scores.position.y+(39+float(i)*(24 if expanded_scores else 21))*u
 			var color:=Color("8ee5e9") if row.mine else Color("dce6ee")
-			var name_in:=str(row.name).left(12 if expanded_scores else 7)
+			var name_in:=str(row.name).left(12 if expanded_scores else 10)
 			txt("%d %s"%[i+1,name_in],Vector2(scores.position.x+8*u,row_y),12,color)
 			txt(str(row.score),Vector2(scores.end.x-8*u,row_y),13,color,2)
 		var mid:=middle_rect()
@@ -732,11 +732,17 @@ func loot_navigation()->Dictionary:
 	var car:Car=actor.car
 	var closest:Dictionary={}
 	var best:=INF
+	var best_cost:=INF
 	for item in snapshot.get("crates",[]):
 		if not bool(item.get("available",false)):continue
 		var p:=Vector2(float(item.get("x",0.0)),float(item.get("z",0.0)))
 		var d:=car.position.distance_to(p)
-		if d<best:best=d;closest=item
+		# Prefer a nearby box in the car's forward hemisphere; a slightly
+		# closer cache behind should not send the player away from the
+		# actual bright pickup straight ahead. Farther options still compete.
+		var alignment:=car.forward().dot((p-car.position).normalized()) if d>0.1 else 1.0
+		var cost:=d*(1.0+0.55*maxf(0.0,-alignment)+0.15*(1.0-alignment))
+		if cost<best_cost:best_cost=cost;best=d;closest=item
 	if closest.is_empty():return {}
 	var p:=Vector2(float(closest.x),float(closest.z))
 	var delta:=p-car.position
@@ -981,7 +987,7 @@ func update_hud()->void:
 	if is_instance_valid(portrait_hud):
 		var rows:Array=[]
 		for item in list:rows.append({"name":display_name(item),"score":int(item.get("score",0)),"mine":str(item.get("id",""))==local_id})
-		var mobile:Dictionary={"health":0,"score":0,"speed":0,"shield":0.0,"time":time_label.text,"rank":rank_label.text,"rows":rows,"weapon":"NO WEAPON","ammo":"FIND LOOT","event":event_label.text}
+		var mobile:Dictionary={"health":0,"score":0,"speed":0,"fps":Engine.get_frames_per_second(),"shield":0.0,"time":time_label.text,"rank":rank_label.text,"rows":rows,"weapon":"NO WEAPON","ammo":"FIND LOOT","event":event_label.text}
 		if not mine.is_empty():
 			var item:Dictionary=mine.state
 			var car:Car=mine.car

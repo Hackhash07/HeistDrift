@@ -35,8 +35,8 @@ static func mat(tint:Color,emission:float=1.0)->StandardMaterial3D:
 	var key:=str(tint)+":"+str(emission)
 	if not materials.has(key):
 		var m:=StandardMaterial3D.new()
-		m.albedo_color=tint;m.roughness=0.36;m.metallic=0.25
-		m.emission_enabled=true;m.emission=tint;m.emission_energy_multiplier=emission
+		m.albedo_color=tint.darkened(0.15);m.roughness=0.43;m.metallic=0.15
+		m.emission_enabled=true;m.emission=tint;m.emission_energy_multiplier=minf(emission*0.24,0.72)
 		materials[key]=m
 	return materials[key]
 

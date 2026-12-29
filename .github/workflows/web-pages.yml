@@ -51,6 +51,7 @@ jobs:
           import sys
           p = Path(sys.argv[1])
           s = p.read_text().replace('"Forward Plus"', '"GL Compatibility"').replace('run/main_scene="res://main.tscn"', 'run/main_scene="res://arena_menu.tscn"')
+          s = s.replace('anti_aliasing/quality/msaa_3d=1','anti_aliasing/quality/msaa_3d=0')
           s = s.replace('[rendering]\n', '[rendering]\n\nrenderer/rendering_method="gl_compatibility"\nrenderer/rendering_method.web="gl_compatibility"\n')
           s = s.replace('window/stretch/mode="canvas_items"','window/stretch/mode="canvas_items"\nwindow/stretch/aspect="expand"')
           p.write_text(s)
@@ -77,8 +78,11 @@ jobs:
           build = Path(sys.argv[2])
           index = build/'index.html'
           text = index.read_text()
-          link = '<a href="../credits.html" target="_blank" rel="noopener" style="position:fixed;right:12px;bottom:8px;font:12px system-ui;color:#eee;background:#17191caa;padding:4px 8px;z-index:10">Asset credits</a>'
-          index.write_text(text.replace('</body>', link+'\n</body>'))
+          link = '<a id="asset-credits" href="../credits.html" target="_blank" rel="noopener" style="position:fixed;right:12px;bottom:8px;font:12px system-ui;color:#eee;background:#17191caa;padding:4px 8px;z-index:10">Asset credits</a>'
+          # Use a bounded CSS-pixel framebuffer rather than multiplying by Retina DPR.
+          # Touch coordinates retain the actual CSS logical viewport set by the lobby.
+          sizing = '<script>(()=>{const c=document.getElementById("canvas");function fit(){const w=innerWidth,h=innerHeight,s=Math.min(1,1280/w,900/h);c.style.width=w+"px";c.style.height=h+"px";const a=Math.max(1,Math.round(w*s)),b=Math.max(1,Math.round(h*s));if(c.width!==a)c.width=a;if(c.height!==b)c.height=b;}addEventListener("resize",fit);fit();})();</script>'
+          index.write_text(text.replace('<script src="index.js"></script>', sizing+'<script src="index.js"></script>').replace('</body>', link+'\n</body>'))
           (site/'index.html').write_text('<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Heist Drift Arena</title><script>location.replace("'+build.name+'/"+location.search+location.hash)</script><a href="'+build.name+'/">Play Heist Drift Arena</a>')
           PY
           ls -lh "$SITE"

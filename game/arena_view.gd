@@ -204,7 +204,7 @@ func refresh_touch_overlay()->void:
 	if not is_instance_valid(touch_overlay):return
 	var flags:Dictionary={}
 	for action in touch_actions.values():flags[action]=true
-	touch_overlay.visible=touch_mode
+	touch_overlay.visible=touch_mode and not bool(snapshot.get("round_over",false))
 	touch_overlay.refresh(touch_zones,flags)
 
 func _input(event:InputEvent)->void:
@@ -218,6 +218,16 @@ func _input(event:InputEvent)->void:
 		if not touch_mode:return
 		touch_drag(event.index,event.position)
 		if touch_fingers.has(event.index):get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and touch_mode and event.button_index==MOUSE_BUTTON_LEFT and event.device!=InputEvent.DEVICE_ID_EMULATION:
+		if event.pressed and not touch_action_at(event.position).is_empty():
+			touch_press(-999,event.position,true)
+			get_viewport().set_input_as_handled()
+		elif not event.pressed and touch_fingers.has(-999):
+			touch_press(-999,event.position,false)
+			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion and touch_mode and touch_fingers.has(-999):
+		touch_drag(-999,event.position)
+		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_T:
 		touch_mode=not touch_mode
 		clear_touch()
@@ -332,7 +342,7 @@ func apply_snapshot(data:Dictionary)->void:
 		car.wheel_spin_ratio=1.0+0.25*car.rear_slip_energy
 		car.damage=0.0 # combat HP is not fabricated mechanical deformation
 		actor.model.visible=alive
-		actor.model.sync(car,0.0)
+		if newly_added or alive!=was_alive:actor.model.sync(car,0.0)
 		actor.label.text=display_name(item)
 		actor.label.visible=id!=local_id and alive
 		actor.label.modulate=Color("f4f8fb") if health>35 else Color("ffb1a0")
@@ -621,6 +631,9 @@ func refresh_layout()->void:
 	var view:=get_viewport().get_visible_rect().size
 	if view.x<1.0 or view.y<1.0:return
 	var portrait:=view.y>view.x
+	if is_instance_valid(camera):
+		camera.keep_aspect=Camera3D.KEEP_WIDTH if portrait else Camera3D.KEEP_HEIGHT
+		camera.close_car_view=not portrait
 	hud_compact=touch_mode or view.x<1100.0
 	var factor:float
 	if hud_compact:
@@ -637,7 +650,7 @@ func refresh_layout()->void:
 			place_panel(speed_panel,Vector2(0.5,0),Rect2(-105,136,210,94))
 			place_panel(weapon_panel,Vector2(0.5,1),Rect2(-210,-485,420,90))
 		else:
-			place_panel(radar_panel,Vector2(0,1),Rect2(12,-330,180,188))
+			place_panel(radar_panel,Vector2(0,1),Rect2(12,-346,168,176))
 			place_panel(speed_panel,Vector2(0.5,0),Rect2(-105,140,210,90))
 			place_panel(weapon_panel,Vector2(0.5,1),Rect2(-210,-170,420,90))
 		radar.custom_minimum_size=Vector2(150,150)
@@ -664,6 +677,8 @@ func update_hud()->void:
 	list.sort_custom(func(a,b):
 		var ascore:=int(a.get("score",0));var bscore:=int(b.get("score",0))
 		if ascore!=bscore:return ascore>bscore
+		var deaths_a:=int(a.get("deaths",0));var deaths_b:=int(b.get("deaths",0))
+		if deaths_a!=deaths_b:return deaths_a<deaths_b
 		var ad:=float(a.get("damage_dealt",0));var bd:=float(b.get("damage_dealt",0))
 		if not is_equal_approx(ad,bd):return ad>bd
 		return str(a.get("id",""))<str(b.get("id","")))

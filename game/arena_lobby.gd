@@ -25,6 +25,7 @@ var roster:VBoxContainer
 var start_button:Button
 var leave_button:Button
 var again_button:Button
+var match_actions:HBoxContainer
 var name_field:LineEdit
 var code_field:LineEdit
 var duration:OptionButton
@@ -42,6 +43,7 @@ var input_serial:=0
 var last_input:Dictionary={}
 var send_left:=0.0
 var snapshot_left:=0.0
+var view_left:=0.0
 var epoch:=0
 var last_tick:=-1
 var countdown:=-1.0
@@ -178,12 +180,12 @@ func build_menu()->void:
 	var overlay:=Control.new();overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);ui.add_child(overlay)
 	var actions:=HBoxContainer.new()
-	actions.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	actions.offset_left=0;actions.offset_right=0;actions.offset_top=-48;actions.offset_bottom=-6
-	actions.alignment=BoxContainer.ALIGNMENT_CENTER;actions.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	match_actions=actions
+	actions.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	actions.alignment=BoxContainer.ALIGNMENT_BEGIN;actions.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	overlay.add_child(actions)
-	leave_button=btn(actions,"Leave",leave_room);leave_button.size_flags_horizontal=Control.SIZE_SHRINK_CENTER;leave_button.custom_minimum_size=Vector2(88,40);leave_button.hide()
-	again_button=btn(actions,"Rematch",rematch,true);again_button.size_flags_horizontal=Control.SIZE_SHRINK_CENTER;again_button.custom_minimum_size=Vector2(112,40);again_button.hide()
+	leave_button=btn(actions,"Leave",leave_room);leave_button.size_flags_horizontal=Control.SIZE_SHRINK_CENTER;leave_button.custom_minimum_size=Vector2(76,32);leave_button.hide()
+	again_button=btn(actions,"Rematch",rematch,true);again_button.size_flags_horizontal=Control.SIZE_SHRINK_CENTER;again_button.custom_minimum_size=Vector2(98,32);again_button.hide()
 
 func scale_web_window()->void:
 	if not OS.has_feature("web"):return
@@ -199,6 +201,12 @@ func resize_menu()->void:
 	if not is_instance_valid(panel):return
 	var w:=get_viewport().get_visible_rect().size.x
 	panel.custom_minimum_size.x=maxf(280.0,minf(560.0,w-32.0))
+	if is_instance_valid(match_actions):
+		var h:=get_viewport().get_visible_rect().size.y
+		match_actions.offset_left=8
+		match_actions.offset_right=-8
+		match_actions.offset_top=208 if h>w else (116 if w<1100 else 145)
+		match_actions.offset_bottom=match_actions.offset_top+34
 
 func select_mode(new_mode:String)->void:
 	mode=new_mode
@@ -308,6 +316,7 @@ func activate_arena()->void:
 	arena.input_changed.connect(on_input)
 	add_child(arena)
 	menu.hide();leave_button.show();again_button.hide()
+	credit_visibility(false)
 	running=true;preparing=false;countdown=-1.0
 	last_tick=-1;input_serial=0;pending_fire=false
 	if rules!=null and net.is_host():arena.apply_snapshot(rules.snapshot())
@@ -367,9 +376,13 @@ func _physics_process(dt:float)->void:
 	if not running:return
 	if net.is_host() and rules!=null:
 		rules.step(dt)
-		var state:=rules.snapshot()
-		if is_instance_valid(arena):arena.apply_snapshot(state)
 		snapshot_left-=dt
+		view_left-=dt
+		if view_left>0 and snapshot_left>0 and (not rules.round_over or result_sent):return
+		var state:=rules.snapshot()
+		if view_left<=0 and is_instance_valid(arena):
+			view_left=1.0/30.0
+			arena.apply_snapshot(state)
 		if snapshot_left<=0:
 			snapshot_left=1.0/15.0
 			net.broadcast({"type":"snapshot","epoch":epoch,"state":state})
@@ -393,8 +406,13 @@ func clear_arena()->void:
 	arena=null
 	running=false
 	leave_button.hide();again_button.hide()
+	credit_visibility(true)
 	local_input={"throttle":0.0,"turn":0.0,"drift":false,"fire":false}
 	pending_fire=false
+
+func credit_visibility(show_link:bool)->void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("document.getElementById('asset-credits') && (document.getElementById('asset-credits').style.display='%s')"%("block" if show_link else "none"),true)
 
 func clear_match()->void:
 	clear_arena();rules=null;preparing=false;countdown=-1;epoch=0;last_tick=-1

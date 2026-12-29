@@ -108,6 +108,13 @@ func go()->void:
 	await process_frame
 	check(arena.touch_state().throttle==1.0 and arena.touch_state().turn==1.0 and not arena.touch_state().fire,"actual ScreenDrag and release update separate fingers")
 	arena.clear_touch()
+	var mouse:=InputEventMouseButton.new()
+	mouse.button_index=MOUSE_BUTTON_LEFT;mouse.position=arena.touch_zones.throttle.get_center();mouse.pressed=true
+	arena._input(mouse)
+	check(arena.touch_state().throttle==1.0,"touch-overlay mouse emulation enables throttle")
+	mouse.pressed=false
+	arena._input(mouse)
+	check(arena.touch_state().throttle==0.0,"touch-overlay mouse release clears throttle")
 	arena.queue_free()
 	await process_frame
 	print(checks," arena view checks, ",failures," failures")

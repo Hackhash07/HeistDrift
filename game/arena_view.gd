@@ -42,7 +42,7 @@ class ArenaRadar extends Control:
 class TouchOverlay extends Control:
 	var zones:Dictionary={}
 	var held_actions:Dictionary={}
-	const LABELS:={"left":"◀","right":"▶","throttle":"GO","brake":"BRAKE","drift":"DRIFT","fire":"FIRE"}
+	const LABELS:={"left":"LEFT","right":"RIGHT","throttle":"GO","brake":"BRAKE","drift":"DRIFT","fire":"FIRE"}
 	func refresh(rects:Dictionary,held:Dictionary)->void:
 		zones=rects;held_actions=held;queue_redraw()
 	func _draw()->void:
@@ -89,6 +89,7 @@ var score_label:Label
 var weapon_label:Label
 var ammo_label:Label
 var speed_label:Label
+var fps_label:Label
 var event_label:Label
 var controls_label:Label
 var scoreboard:VBoxContainer
@@ -134,7 +135,7 @@ func _ready()->void:
 	dry_fx=DryFX.new()
 	add_child(dry_fx)
 	build_hud()
-	touch_mode=DisplayServer.is_touchscreen_available()
+	touch_mode=DisplayServer.is_touchscreen_available() or (OS.has_feature("web") and get_viewport().get_visible_rect().size.x<950.0)
 	get_viewport().size_changed.connect(refresh_layout)
 	refresh_layout()
 	world_built=true
@@ -601,6 +602,7 @@ func build_hud()->void:
 	speed_panel=right
 	speed_label=text_label(right,"0  KM/H",32,Color("eaf7ff"),true)
 	score_label=text_label(right,"SCORE  0",25,Color("e1c98d"),true)
+	fps_label=text_label(right,"",15,Color("9cafc0"),true)
 	touch_overlay=TouchOverlay.new()
 	touch_overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	hud.add_child(touch_overlay)
@@ -657,6 +659,7 @@ func refresh_layout()->void:
 
 func update_hud()->void:
 	if not is_instance_valid(hud):return
+	fps_label.text="%d FPS"%Engine.get_frames_per_second()
 	var list:Array=snapshot.get("players",[]).duplicate()
 	list.sort_custom(func(a,b):
 		var ascore:=int(a.get("score",0));var bscore:=int(b.get("score",0))

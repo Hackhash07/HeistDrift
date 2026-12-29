@@ -32,6 +32,8 @@ var cap:OptionButton
 var score:OptionButton
 var open_button:Button
 var share_button:Button
+var create_tab:Button
+var join_tab:Button
 var mode:="create"
 var room_data:Dictionary={}
 var local_input:Dictionary={"throttle":0.0,"turn":0.0,"drift":false,"fire":false}
@@ -52,8 +54,10 @@ var request_busy:=false
 func _ready()->void:
 	get_tree().auto_accept_quit=true
 	if OS.has_feature("web"):
-		# Actual viewport pixels for accessible phone-sized controls.
-		get_window().content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
+		# Match logical canvas coordinates to CSS pixels (including Retina).
+		get_window().content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+		get_window().content_scale_aspect=Window.CONTENT_SCALE_ASPECT_EXPAND
+		scale_web_window()
 	net=Network.new()
 	add_child(net)
 	net.room_updated.connect(on_room_updated)
@@ -144,8 +148,8 @@ func build_menu()->void:
 	text(body,"Real players. Red supercars. Loot, fire, respawn and score.",17,MUTED)
 	home=VBoxContainer.new();home.add_theme_constant_override("separation",9);body.add_child(home)
 	var tabs:=HBoxContainer.new();tabs.add_theme_constant_override("separation",8);home.add_child(tabs)
-	btn(tabs,"CREATE",func():select_mode("create"),true)
-	btn(tabs,"JOIN",func():select_mode("join"))
+	create_tab=btn(tabs,"CREATE",func():select_mode("create"))
+	join_tab=btn(tabs,"JOIN",func():select_mode("join"))
 	text(home,"Driver name",15,MUTED);name_field=field(home,"Choose a nickname",22);name_field.text="Driver"+str(randi_range(100,999))
 	create_options=VBoxContainer.new();create_options.add_theme_constant_override("separation",8);home.add_child(create_options)
 	duration=option(create_options,"Round time",[["1 minute",60],["2 minutes",120],["3 minutes",180],["5 minutes",300]],2)
@@ -181,13 +185,26 @@ func build_menu()->void:
 	leave_button=btn(actions,"Leave",leave_room);leave_button.size_flags_horizontal=Control.SIZE_SHRINK_CENTER;leave_button.custom_minimum_size=Vector2(88,40);leave_button.hide()
 	again_button=btn(actions,"Rematch",rematch,true);again_button.size_flags_horizontal=Control.SIZE_SHRINK_CENTER;again_button.custom_minimum_size=Vector2(112,40);again_button.hide()
 
+func scale_web_window()->void:
+	if not OS.has_feature("web"):return
+	var value:Variant=JavaScriptBridge.eval("JSON.stringify([window.innerWidth,window.innerHeight])",true)
+	if not value is String:return
+	var css:Variant=JSON.parse_string(value)
+	if not css is Array or css.size()!=2:return
+	var logical:=Vector2i(maxi(280,int(css[0])),maxi(260,int(css[1])))
+	if get_window().content_scale_size!=logical:get_window().content_scale_size=logical
+
 func resize_menu()->void:
+	scale_web_window()
 	if not is_instance_valid(panel):return
 	var w:=get_viewport().get_visible_rect().size.x
 	panel.custom_minimum_size.x=maxf(280.0,minf(560.0,w-32.0))
 
 func select_mode(new_mode:String)->void:
 	mode=new_mode
+	for tab in [create_tab,join_tab]:
+		var active:bool=(tab==create_tab and mode=="create") or (tab==join_tab and mode=="join")
+		tab.add_theme_stylebox_override("normal",style(Color("b65d32") if active else Color("263644")))
 	create_options.visible=mode=="create"
 	join_options.visible=mode=="join"
 	open_button.text="Create room" if mode=="create" else "Join room"
@@ -235,7 +252,7 @@ func on_room_updated(info:Dictionary)->void:
 		if row.id==net.host_id:label+="  (HOST)"
 		if row.id==net.local_id:label+="  (YOU)"
 		var ready:bool=row.id==net.local_id or (connected.has(row.id) if net.is_host() else connected.has(net.host_id))
-		text(roster,("●  " if ready else "○  ")+label+"  •  "+("Connected" if ready else "Connecting"),17,Color("8fe5db") if ready else MUTED)
+		text(roster,label+"  •  "+("Connected" if ready else "Connecting"),17,Color("8fe5db") if ready else MUTED)
 	start_button.visible=net.is_host() and not running and not preparing
 	start_button.disabled=connected.size()<1 or connected.size()+1!=info.players.size() or bool(info.get("started",false))
 	if not running and not preparing:

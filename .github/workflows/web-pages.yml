@@ -41,7 +41,8 @@ jobs:
           set -euo pipefail
           PROJECT="$RUNNER_TEMP/web-project"
           SITE="$RUNNER_TEMP/site"
-          mkdir -p "$PROJECT" "$SITE"
+          BUILD="$SITE/build-${GITHUB_SHA:0:12}"
+          mkdir -p "$PROJECT" "$BUILD"
           git archive HEAD | tar -x -C "$PROJECT"
           # Only the temporary browser copy uses Compatibility/WebGL.
           # The native Forward+ project on the Mac is not modified.
@@ -58,25 +59,27 @@ jobs:
           "$GODOT" --version
           "$GODOT" --headless --path "$PROJECT" --editor --import 2>&1 | tee "$RUNNER_TEMP/import.log"
           if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/import.log"; then exit 1; fi
-          "$GODOT" --headless --path "$PROJECT" --export-release Web "$SITE/index.html" 2>&1 | tee "$RUNNER_TEMP/export.log"
+          "$GODOT" --headless --path "$PROJECT" --export-release Web "$BUILD/index.html" 2>&1 | tee "$RUNNER_TEMP/export.log"
           if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/export.log"; then exit 1; fi
-          test -s "$SITE/index.html"
-          test -s "$SITE/index.wasm"
-          test -s "$SITE/index.pck"
+          test -s "$BUILD/index.html"
+          test -s "$BUILD/index.wasm"
+          test -s "$BUILD/index.pck"
           touch "$SITE/.nojekyll"
           mkdir -p "$SITE/credits"
           (cd "$PROJECT" && find assets -type f \( -name '*.md' -o -name '*.txt' \) -exec cp --parents '{}' "$SITE/credits/" \;)
           cp "$PROJECT/WEB-BUILD.md" "$SITE/credits/WEB-BUILD.md"
-          python3 - "$SITE" <<'PY'
+          python3 - "$SITE" "$BUILD" <<'PY'
           import html, sys
           from pathlib import Path
           site = Path(sys.argv[1])
           files = sorted(p for p in (site/'credits').rglob('*') if p.is_file())
           (site/'credits.html').write_text('<!doctype html><meta charset="utf-8"><title>Heist Drift credits</title><style>body{font:18px system-ui;max-width:900px;margin:40px auto;padding:20px;background:#181b20;color:#eee}a{color:#91d4ff}</style><h1>Heist Drift asset credits</h1><p><a href="./">Play game</a> · <a href="https://github.com/Hackhash07/HeistDrift">Public source</a></p><ul>'+''.join('<li><a href="'+html.escape(str(p.relative_to(site)))+'">'+html.escape(p.name)+'</a></li>' for p in files)+'</ul>')
-          index = site/'index.html'
+          build = Path(sys.argv[2])
+          index = build/'index.html'
           text = index.read_text()
-          link = '<a href="credits.html" target="_blank" rel="noopener" style="position:fixed;right:12px;bottom:8px;font:12px system-ui;color:#eee;background:#17191caa;padding:4px 8px;z-index:10">Asset credits</a>'
+          link = '<a href="../credits.html" target="_blank" rel="noopener" style="position:fixed;right:12px;bottom:8px;font:12px system-ui;color:#eee;background:#17191caa;padding:4px 8px;z-index:10">Asset credits</a>'
           index.write_text(text.replace('</body>', link+'\n</body>'))
+          (site/'index.html').write_text('<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Heist Drift Arena</title><script>location.replace("'+build.name+'/"+location.search+location.hash)</script><a href="'+build.name+'/">Play Heist Drift Arena</a>')
           PY
           ls -lh "$SITE"
       - name: Upload playable build

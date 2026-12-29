@@ -80,6 +80,7 @@ func build(_is_police: bool) -> void:
 func enable_dry_art()->void:
 	var rubber:=ShaderMaterial.new()
 	rubber.shader=preload("res://art/dry_rubber.gdshader")
+	rubber.set_shader_parameter("rolling_surface",terrain_contact)
 	# Wheels are reparented out of source_model by build(); retain every
 	# original tire and rim mesh and change only tire surface material.
 	for wheel in wheels:

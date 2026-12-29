@@ -46,11 +46,17 @@ void fragment() {
 	// Sparse irregular hairline fractures. Noise contours are locally
 	// gated by age/patches, warped by coarse variation and antialiased.
 	float seam_field=noise2(world_xz*0.48+vec2(patch_noise*1.7,-patch_noise*1.3));
-	float seam_width=clamp(fwidth(seam_field)*0.85,0.007,0.033);
-	float fissure=1.0-smoothstep(0.010,0.010+seam_width,abs(seam_field-0.48));
-	fissure*=smoothstep(0.53,0.81,patch_noise)*(1.0-smoothstep(13.0,65.0,distance_m));
+	float seam_width=clamp(fwidth(seam_field)*0.45,0.003,0.014);
+	float fissure=1.0-smoothstep(0.004,0.004+seam_width,abs(seam_field-0.48));
+	fissure*=smoothstep(0.53,0.81,patch_noise)*smoothstep(0.38,0.64,noise2(world_xz*0.96+vec2(15.1,-8.2)))*(1.0-smoothstep(13.0,65.0,distance_m));
 	vec3 asphalt=grain*mix(1.0,height_mod,detail)*broad*vec3(0.94,0.98,1.04)*0.66;
-	ALBEDO=asphalt*mix(1.0,0.46,fissure*0.72);
+	// Distinct close-range aggregate pebbles and an anti-aliased
+	// coarser grit layer. This is not a repeating tile or painted pattern.
+	float grit_fade=(1.0-smoothstep(0.10,0.48,length(fwidth(world_xz))))*(1.0-smoothstep(9.0,44.0,distance_m));
+	float grit=noise2(world_xz*13.0+vec2(5.2,-17.3));
+	float chips=noise2(world_xz*5.8+vec2(7.1,9.5));
+	float texture_relief=mix(1.0,mix(0.68,1.34,grit)*mix(0.87,1.14,chips),grit_fade);
+	ALBEDO=asphalt*texture_relief*mix(1.0,0.62,fissure*0.70);
 	// Tangent-space detail rides the real analytic terrain normal.
 	vec2 xy=(pbr_data.rg*2.0-1.0)*1.60*detail;
 	xy*=min(1.0,0.92/max(length(xy),0.001));

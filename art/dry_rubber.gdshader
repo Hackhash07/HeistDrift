@@ -2,12 +2,19 @@ shader_type spatial;
 render_mode cull_disabled;
 // Existing authored LaFerrari tire geometry remains; this material adds
 // subtle rubber roughness, longitudinal grooves and micro-siping only.
+uniform bool rolling_surface = false;
 varying vec3 local_pos;
+// Must match game/road_profile.gd. The previous y=0 clamp squashed
+// every tire into a floating flat rectangle when the ground dipped.
+float rolling_height(vec2 p){
+	return 0.88*sin(p.x*0.071+p.y*0.027)+0.60*sin(p.y*0.084-p.x*0.023+0.7)+0.34*sin(p.x*0.143+p.y*0.061+1.3)+0.14*sin(p.x*0.242-p.y*0.137+2.0);
+}
 void vertex(){
 	local_pos=VERTEX;
 	vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
 	// Millimetre-scale contact patch squash; only tire vertices, not alloy rim.
-	float lift=max(0.0,0.008-world.y);
+	float ground=rolling_surface ? rolling_height(world.xz) : 0.0;
+	float lift=max(0.0,ground+0.008-world.y);
 	VERTEX+=inverse(mat3(MODEL_MATRIX))*vec3(0.0,lift,0.0);
 }
 float slot(float d,float width){

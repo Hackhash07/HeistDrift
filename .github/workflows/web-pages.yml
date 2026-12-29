@@ -60,6 +60,11 @@ jobs:
           "$GODOT" --version
           "$GODOT" --headless --path "$PROJECT" --editor --import 2>&1 | tee "$RUNNER_TEMP/import.log"
           if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/import.log"; then exit 1; fi
+          # Game-specific gate in the very same isolated web-export source.
+          for suite in arena_rules arena_network arena_view arena_lobby arena_fx; do
+            "$GODOT" --headless --path "$PROJECT" --script "res://tests/$suite.gd" 2>&1 | tee "$RUNNER_TEMP/$suite.log"
+            if grep -E 'SCRIPT ERROR:|^ERROR:|^FAIL ' "$RUNNER_TEMP/$suite.log"; then exit 1; fi
+          done
           "$GODOT" --headless --path "$PROJECT" --export-release Web "$BUILD/index.html" 2>&1 | tee "$RUNNER_TEMP/export.log"
           if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/export.log"; then exit 1; fi
           test -s "$BUILD/index.html"

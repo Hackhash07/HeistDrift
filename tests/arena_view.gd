@@ -17,6 +17,21 @@ func player(id:String,at:Vector2,health:=100,score:=0,alive:=true)->Dictionary:
 func frame(list:Array,crates:Array,shots:Array,winner:="",over:=false)->Dictionary:
 	return {"players":list,"crates":crates,"projectiles":shots,"time_left":114.2,"winner":winner,"started":true,"round_over":over}
 
+# Project only original source car geometry, not UI or weapon VFX.
+func source_car_rect(model:Model,camera:Camera3D)->Rect2:
+	var bounds:=Rect2()
+	var first:=true
+	for mesh in model.find_children("*","MeshInstance3D",true,false):
+		if not str(mesh.name).begins_with("HD_") or not mesh.is_visible_in_tree() or mesh.mesh==null:continue
+		var a:AABB=mesh.mesh.get_aabb()
+		for i in 8:
+			var point:Vector3=mesh.global_transform*a.get_endpoint(i)
+			if camera.is_position_behind(point):continue
+			var screen:=camera.unproject_position(point)
+			if first:bounds=Rect2(screen,Vector2.ZERO);first=false
+			else:bounds=bounds.expand(screen)
+	return bounds
+
 func go()->void:
 	var arena:=Arena.new()
 	arena.setup("A")
@@ -115,6 +130,49 @@ func go()->void:
 	mouse.pressed=false
 	arena._input(mouse)
 	check(arena.touch_state().throttle==0.0,"touch-overlay mouse release clears throttle")
+	# Inspect actual portrait viewport rectangles and real authored car
+	# geometry projected through the active Camera3D, at all three phone sizes.
+	root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
+	for phone_size in [Vector2i(390,844),Vector2i(360,800),Vector2i(320,640)]:
+		root.size=phone_size
+		for i in 3:await process_frame
+		arena.refresh_layout()
+		var view:=root.get_visible_rect().size
+		check(view==Vector2(phone_size) and arena.portrait_mode and arena.portrait_hud.visible and not arena.hud_screen.visible and arena.touch_mode,"portrait-first HUD and auto touch "+str(phone_size))
+		var panels:Array[Rect2]=[arena.portrait_hud.top_rect(),arena.portrait_hud.radar_rect(),arena.portrait_hud.middle_rect(),arena.portrait_hud.standings_rect()]
+		var safe:=true
+		for i in panels.size():
+			var r:=panels[i]
+			safe=safe and Rect2(Vector2.ZERO,view).encloses(r)
+			for j in panels.size():
+				if i!=j:safe=safe and not r.intersects(panels[j])
+			for zone in arena.touch_zones.values():safe=safe and not r.intersects(zone)
+		for key in arena.touch_zones:
+			var r:Rect2=arena.touch_zones[key]
+			safe=safe and Rect2(Vector2.ZERO,view).encloses(r) and minf(r.size.x,r.size.y)>=48
+			for other in arena.touch_zones:
+				if key!=other:safe=safe and not r.intersects(arena.touch_zones[other])
+		check(safe,"portrait HUD and >=48px buttons nonoverlap "+str(phone_size))
+		for speed in [0.0,30.0]:
+			var me:=player("A",Vector2.ZERO)
+			me.vx=speed;me.vz=0.0;me.heading=0.0
+			var near_loot:=[{"id":"NEAR","kind":"pulse","x":22.0,"z":3.0,"available":true},{"id":"UNAVAILABLE","kind":"spread","x":1.0,"z":0.0,"available":false}]
+			arena.camera_initialized=false
+			arena.apply_snapshot(frame([me],near_loot,[]))
+			arena._process(1.0/60.0)
+			arena.update_camera(1.0)
+			var car_rect:=source_car_rect(arena.actors["A"].model,arena.camera)
+			var horizon:=arena.camera.unproject_position(Vector3(1000,0,0)).y
+			var top_of_controls:float=arena.touch_zones.fire.position.y
+			check(car_rect.size.x/view.x>0.50 and car_rect.size.x/view.x<0.88 and car_rect.position.y>view.y*0.26 and car_rect.end.y<=top_of_controls+1.0 and horizon/view.y<0.36,"source car substantial and clear of controls, road-focused "+str(phone_size)+" speed "+str(speed))
+			var nav:=arena.loot_navigation()
+			check(nav.get("id")=="NEAR" and bool(nav.get("projected",false)) and nav.get("distance",0.0)>20.0 and nav.point.y<top_of_controls,"nearest real available loot marker "+str(phone_size)+" speed "+str(speed))
+			print("Portrait ",phone_size," speed ",speed," actual car rect ",car_rect," horizon ",horizon," controls start ",top_of_controls," nav ",nav.get("point"))
+	root.size=Vector2i(1280,720)
+	for i in 3:await process_frame
+	arena.touch_mode=false
+	arena.refresh_layout()
+	check(not arena.portrait_mode and not arena.portrait_hud.visible and arena.hud_screen.visible and arena.camera.keep_aspect==Camera3D.KEEP_HEIGHT,"desktop landscape HUD and chase camera restored")
 	arena.queue_free()
 	await process_frame
 	print(checks," arena view checks, ",failures," failures")

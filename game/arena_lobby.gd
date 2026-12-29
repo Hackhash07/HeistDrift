@@ -14,6 +14,17 @@ var arena:ArenaView
 var ui:CanvasLayer
 var menu:Control
 var panel:PanelContainer
+var menu_scroll:ScrollContainer
+var menu_margin:MarginContainer
+var menu_body:VBoxContainer
+var menu_title:Label
+var menu_subtitle:Label
+var menu_intro:Label
+var menu_controls_hint:Label
+var menu_platform_hint:Label
+var menu_pickup_hint:Label
+var option_labels:Array[Label]=[]
+var option_rows:Array[HBoxContainer]=[]
 var home:VBoxContainer
 var room:VBoxContainer
 var create_options:VBoxContainer
@@ -116,13 +127,25 @@ func field(parent:Node,placeholder:String,maxchars:int)->LineEdit:
 	return f
 
 func option(parent:Node,label:String,values:Array,selected:int)->OptionButton:
-	text(parent,label,15,MUTED)
+	# One labelled row instead of separate vertical label/control pairs.
+	# It keeps Create Room visible on portrait phones without tiny targets.
+	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",8)
+	parent.add_child(row)
+	option_rows.append(row)
+	var title:=text(row,label,15,MUTED)
+	title.custom_minimum_size.x=104
+	title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	title.autowrap_mode=TextServer.AUTOWRAP_OFF
+	option_labels.append(title)
 	var o:=OptionButton.new()
 	o.add_theme_font_size_override("font_size",18)
 	o.custom_minimum_size=Vector2(0,48)
+	o.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	o.fit_to_longest_item=false
 	for v in values:o.add_item(str(v[0]),int(v[1]))
 	o.select(selected)
-	parent.add_child(o)
+	row.add_child(o)
 	return o
 
 func build_menu()->void:
@@ -130,6 +153,7 @@ func build_menu()->void:
 	menu=Control.new();menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);ui.add_child(menu)
 	var bg:=ColorRect.new();bg.color=Color("101923");bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);bg.mouse_filter=Control.MOUSE_FILTER_IGNORE;menu.add_child(bg)
 	var scroll:=ScrollContainer.new()
+	menu_scroll=scroll
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scroll.offset_left=12;scroll.offset_right=-12;scroll.offset_top=10;scroll.offset_bottom=-10
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
@@ -142,12 +166,16 @@ func build_menu()->void:
 	panel.add_theme_stylebox_override("panel",style(Color("17242f"),Color("3f4e5b"),16))
 	center.add_child(panel)
 	var margin:=MarginContainer.new()
+	menu_margin=margin
 	for side in ["left","right","top","bottom"]:margin.add_theme_constant_override("margin_"+side,18)
 	panel.add_child(margin)
 	var body:=VBoxContainer.new();body.add_theme_constant_override("separation",12);margin.add_child(body)
+	menu_body=body
 	var title:=text(body,"HEIST DRIFT",34,ACCENT);title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	menu_title=title
 	var subtitle:=text(body,"ARENA  /  ONLINE FREE-FOR-ALL",17,Color("e7eef4"));subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	text(body,"Real players. Red supercars. Loot, fire, respawn and score.",17,MUTED)
+	menu_subtitle=subtitle
+	menu_intro=text(body,"Real players. Red supercars. Loot, fire, respawn and score.",17,MUTED)
 	home=VBoxContainer.new();home.add_theme_constant_override("separation",9);body.add_child(home)
 	var tabs:=HBoxContainer.new();tabs.add_theme_constant_override("separation",8);home.add_child(tabs)
 	create_tab=btn(tabs,"CREATE",func():select_mode("create"))
@@ -157,23 +185,24 @@ func build_menu()->void:
 	duration=option(create_options,"Round time",[["1 minute",60],["2 minutes",120],["3 minutes",180],["5 minutes",300]],2)
 	cap=option(create_options,"Player limit",[["2 players",2],["4 players",4],["6 players",6],["8 players",8]],3)
 	score=option(create_options,"Point target",[["3 eliminations",3],["5 eliminations",5],["10 eliminations",10],["20 eliminations",20]],1)
-	text(create_options,"Random pulse, spread and shield pickups. Friends only; no bots.",15,MUTED)
+	menu_pickup_hint=text(create_options,"15 arcade pickups · Mystery boxes refill · Friends only",15,MUTED)
 	join_options=VBoxContainer.new();join_options.add_theme_constant_override("separation",8);home.add_child(join_options)
 	text(join_options,"Room code",15,MUTED);code_field=field(join_options,"Enter six characters",6)
 	open_button=btn(home,"Create room",enter_room,true)
 	room=VBoxContainer.new();room.add_theme_constant_override("separation",9);body.add_child(room)
 	room_title=text(room,"ROOM",26,ACCENT)
 	room_info=text(room,"Waiting for players…",16,MUTED)
-	share_button=btn(room,"Copy invite link",copy_invite)
-	var copy_code:=btn(room,"Copy room code",func():copy_text(net.room_code,"Room code copied."))
+	var invite_row:=HBoxContainer.new();invite_row.add_theme_constant_override("separation",8);room.add_child(invite_row)
+	share_button=btn(invite_row,"Copy link",copy_invite)
+	btn(invite_row,"Copy code",func():copy_text(net.room_code,"Room code copied."))
 	text(room,"Players",16,ACCENT)
 	roster=VBoxContainer.new();room.add_child(roster)
 	start_button=btn(room,"Start free-for-all",start_match,true)
 	btn(room,"Leave room",leave_room)
-	status_label=text(body,"Online rooms connect through your browser. Share the room code with friends.",15,MUTED)
+	status_label=text(body,"Create a room and share its invite, or join with a code.",15,MUTED)
 	status_label.custom_minimum_size.y=35
-	text(body,"Keyboard: WASD / arrows • Shift drift • Space / F fire. Touch controls on phones.",14,MUTED)
-	if not OS.has_feature("web"):text(body,"Online matchmaking is available at the published browser website.",14,ACCENT)
+	menu_controls_hint=text(body,"Keyboard: WASD / arrows • Shift drift • Space / F fire. Touch controls on phones.",14,MUTED)
+	if not OS.has_feature("web"):menu_platform_hint=text(body,"Online matchmaking is available at the published browser website.",14,ACCENT)
 	room.hide()
 	select_mode("create")
 	# Separate overlay sits above match UI, away from bottom touch controls.
@@ -199,13 +228,48 @@ func scale_web_window()->void:
 func resize_menu()->void:
 	scale_web_window()
 	if not is_instance_valid(panel):return
-	var w:=get_viewport().get_visible_rect().size.x
-	panel.custom_minimum_size.x=maxf(280.0,minf(560.0,w-32.0))
+	var view:=get_viewport().get_visible_rect().size
+	var w:=view.x
+	var h:=view.y
+	var portrait:=h>w
+	var compact:=portrait or h<640
+	panel.custom_minimum_size.x=maxf(280.0,minf(560.0,w-(24.0 if portrait else 32.0)))
+	menu_scroll.offset_left=8 if compact else 12
+	menu_scroll.offset_right=-8 if compact else -12
+	menu_scroll.offset_top=8 if compact else 10
+	menu_scroll.offset_bottom=-8 if compact else -10
+	for side in ["left","right","top","bottom"]:
+		menu_margin.add_theme_constant_override("margin_"+side,12 if compact else 18)
+	menu_body.add_theme_constant_override("separation",8 if compact else 12)
+	home.add_theme_constant_override("separation",7 if compact else 9)
+	create_options.add_theme_constant_override("separation",6 if compact else 8)
+	join_options.add_theme_constant_override("separation",6 if compact else 8)
+	room.add_theme_constant_override("separation",7 if compact else 9)
+	menu_title.add_theme_font_size_override("font_size",30 if compact else 34)
+	menu_subtitle.add_theme_font_size_override("font_size",14 if compact else 17)
+	menu_intro.visible=not compact
+	menu_controls_hint.text="Touch controls: GO · BRAKE · STEER · DRIFT · FIRE" if portrait else "Keyboard: WASD / arrows • Shift drift • Space / F fire. Touch controls on phones."
+	menu_controls_hint.add_theme_font_size_override("font_size",13 if compact else 14)
+	menu_pickup_hint.add_theme_font_size_override("font_size",14 if compact else 15)
+	if is_instance_valid(menu_platform_hint):menu_platform_hint.visible=not compact
+	status_label.custom_minimum_size.y=30 if compact else 35
+	for label in option_labels:
+		label.custom_minimum_size.x=92 if portrait else 118
+		label.add_theme_font_size_override("font_size",14 if compact else 15)
+	for select in [duration,cap,score]:
+		select.add_theme_font_size_override("font_size",16 if compact else 18)
+		select.custom_minimum_size.y=48
+	for field_in in [name_field,code_field]:
+		field_in.custom_minimum_size.y=48 if compact else 50
+		field_in.add_theme_font_size_override("font_size",17 if compact else 19)
+	for button in [create_tab,join_tab,open_button,share_button,start_button]:
+		button.custom_minimum_size.y=48 if compact else 52
+		button.add_theme_font_size_override("font_size",16 if compact else 18)
 	if is_instance_valid(match_actions):
-		var h:=get_viewport().get_visible_rect().size.y
-		match_actions.offset_left=8
+		var u:=clampf(w/390.0,0.78,1.4)
+		match_actions.offset_left=roundi(9*u) if portrait else 8
 		match_actions.offset_right=-8
-		match_actions.offset_top=208 if h>w else (116 if w<1100 else 145)
+		match_actions.offset_top=roundi(219*u) if portrait else (116 if w<1100 else 145)
 		match_actions.offset_bottom=match_actions.offset_top+34
 
 func select_mode(new_mode:String)->void:

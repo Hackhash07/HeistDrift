@@ -1,5 +1,5 @@
 extends SceneTree
-# Actual default 36-car solo chase, matched against prior 20-car policy.
+# Historical 36-car solo chase, matched against prior 20-car policy.
 # No synthetic player positions, no foreground, no scripted damage.
 const Run=preload("res://game/run.gd")
 const Squad=preload("res://ai/squad.gd")
@@ -34,8 +34,8 @@ func _initialize()->void:
 		else:check(live.elapsed>119 and live.damage<1.0,"reactive survival")
 		print("Large fleet variant ",variant," old ",old)
 		print("Large fleet variant ",variant," new ",current)
-		check(current.safe and current.fleet==Squad.PLAIN_MOBILE and current.total==Squad.PLAIN_MOBILE and current.fixed==11,"actual 36 mobile identities, no parked, eleven initial forward assignments, safe physical transitions")
-		check(current.moving==Squad.PLAIN_MOBILE and current.min_travel>100.0,"all 36 actually travel over 100m excluding distant redeployment")
+		check(current.safe and current.fleet==Squad.CORE and current.total==Squad.CORE and current.fixed==11,"actual 36 mobile identities, no parked, eleven initial forward assignments, safe physical transitions")
+		check(current.moving==Squad.CORE and current.min_travel>100.0,"all 36 actually travel over 100m excluding distant redeployment")
 		check(current.first_front>=0 and current.first_front<5.0 and current.front_events>old.front_events and current.front_units>old.front_units,"more actual opposing cars, moving early rather than only a HUD count")
 		check(current.windows[0]>0 and current.windows[1]>0 and current.windows[2]>0 and current.front_gap<40.0,"actual recurring frontal encounters in opening, middle and late portions")
 		peak_concurrent_front=maxi(peak_concurrent_front,int(current.front_max))
@@ -52,7 +52,7 @@ func _initialize()->void:
 	quit(1 if failures else 0)
 
 func trial(variant:int,enlarged:bool,locked:=false)->Dictionary:
-	var g:=Run.new(true,false,true,true,true,true,true,true)
+	var g:=Run.new(true,false,true,true,true,true,true,true,false)
 	g.squad.line_intercepts=locked
 	if not enlarged:
 		g.squad.expanded_plain_fleet=false

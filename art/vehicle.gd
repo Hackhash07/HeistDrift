@@ -165,7 +165,13 @@ func build(is_police: bool) -> void:
 
 # Retain silhouette, livery, brake lamps and light bar at distance.
 # Cull separate spokes, hub details, small text and exhaust meshes.
+var distant:MeshInstance3D
 func configure_distance_detail()->void:
+	distant=MeshInstance3D.new()
+	distant.mesh=preload("res://art/patrol_lod.gd").mesh_for(chassis,wheels)
+	distant.visible=false
+	distant.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(distant)
 	for wheel in wheels:
 		var pieces:=wheel.get_child(0).get_children()
 		for i in range(1,pieces.size()):
@@ -174,6 +180,23 @@ func configure_distance_detail()->void:
 	for part in chassis.get_children():
 		if part is Label3D or (part is MeshInstance3D and part.mesh is CylinderMesh):
 			part.visibility_range_end=65.0
+
+
+func sync_patrol(car:Car,pulse:float,far_away:bool)->void:
+	if distant.visible!=far_away:
+		distant.visible=far_away
+		chassis.visible=not far_away
+		for wheel in wheels:wheel.visible=not far_away
+	if not far_away:
+		sync(car,pulse)
+		return
+	position=Vector3(car.position.x,RoadProfile.height(car.position),car.position.y)
+	rotation.y=-car.heading
+	distant.basis=ground_basis(RoadProfile.gradient(car.position).rotated(-car.heading))
+	blue.light_energy=0
+	red.light_energy=0
+	previous=car.position
+	previous_heading=car.heading
 
 
 func build_case() -> void:

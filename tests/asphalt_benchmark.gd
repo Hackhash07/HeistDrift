@@ -27,11 +27,19 @@ func run()->void:
 	var times:=PackedFloat64Array()
 	var choice:=PI
 	var peak_draws:=0
+	var min_ahead:=100
+	var min_in_frame:=100
+	var seen_ten:=0
+	var shortfall:=0
+	var max_shortfall:=0
+	var quiet:=0
+	var max_quiet:=0
 	var peak_smoke:=0
 	var max_marks:=0
 	var before:=Time.get_ticks_usec()
 	measuring=true
-	for tick in 3600:
+	var frames:=1800 if OS.get_cmdline_user_args().has("--half-minute") else 3600
+	for tick in frames:
 		var g:=scene.game
 		if tick%36==0:
 			var best:=-INF
@@ -55,6 +63,23 @@ func run()->void:
 		if drift:steer=1.0 if tick%472<236 else -1.0
 		scene.step_simulation(1.0 if drift or g.player.velocity.length()<28.0 else 0.0,steer,drift,DT)
 		scene._process(DT)
+		var ahead:=0
+		var framed:=0
+		var close:=false
+		for i in g.squad.mobile_count:
+			var delta:=g.squad.cars[i].position-g.player.position
+			if delta.length_squared()<55*55:close=true
+			if delta.dot(g.player.forward())<=12 or delta.length_squared()>230*230:continue
+			ahead+=1
+			var node:Node3D=scene.police if i==0 else scene.backup[i-1]
+			if node.visible and scene.camera.is_position_in_frustum(node.global_position+Vector3.UP):framed+=1
+		min_ahead=mini(min_ahead,ahead)
+		min_in_frame=mini(min_in_frame,framed)
+		seen_ten+=int(framed>=10)
+		shortfall=shortfall+1 if framed<10 else 0
+		quiet=quiet+1 if not close else 0
+		max_shortfall=maxi(max_shortfall,shortfall)
+		max_quiet=maxi(max_quiet,quiet)
 		peak_smoke=maxi(peak_smoke,scene.dry_fx.smoke.size())
 		max_marks=maxi(max_marks,scene.dry_fx.mark_count)
 		await process_frame
@@ -75,7 +100,7 @@ func run()->void:
 	if stress:
 		elapsed=times.size()*DT
 		print("Stress restarts ",restarts," hits ",hits+scene.game.squad.damaging_hits)
-	if elapsed<59.9 or scene.game.finished() or (stress and peak_smoke==0):
+	if times.size()!=frames or elapsed<frames*DT-0.01 or scene.game.finished() or (stress and peak_smoke==0):
 		printerr("INVALID full benchmark: chase ended at ",elapsed,"s / ",times.size()," frames")
 		await scene.shutdown(2);return
 	var total:=0.0
@@ -85,6 +110,7 @@ func run()->void:
 	times.sort()
 	var n:=times.size()
 	print("VALID 1080p simulation ",elapsed,"s frames ",n," FPS ",n*1000.0/total," focus losses ",interruptions," peak smoke ",peak_smoke," peak marks ",max_marks)
+	print("Minimum ahead ",min_ahead," in frustum ",min_in_frame," frames with ten projected ",seen_ten," longest below ten ",max_shortfall*DT," longest nobody within 55m ",max_quiet*DT)
 	print("Peak draw calls ",peak_draws," damage ",scene.game.squad.police_damage," active ",scene.game.squad.count_active())
 	print("Frame ms mean ",total/n," median ",times[n>>1]," p95 ",times[ceili(n*0.95)-1]," p99 ",times[ceili(n*0.99)-1]," max ",times[-1]," >33.33ms ",slow)
 	await scene.shutdown()

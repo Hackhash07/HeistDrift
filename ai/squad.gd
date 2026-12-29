@@ -16,7 +16,11 @@ const RADIO_TTL := 4.0
 const MIN_CONTACT_RATE := 0.36
 const MOBILE := 20
 const TOTAL := 22
-const PLAIN_MOBILE := 36
+const Formation=preload("res://ai/containment.gd")
+const CORE:=36
+const PLAIN_MOBILE:=CORE+Formation.COUNT
+var formation:=Formation.new()
+var contain:=true
 var mobile_count:=MOBILE
 var expanded_plain_fleet:=true
 const OVERLAP_REACH_SQ := 23.0
@@ -192,10 +196,10 @@ func append_state(i:int)->void:
 # 20-car fixture can explicitly disable the enlarged default pool.
 func prepare_plain_pool()->void:
 	if not plain_asphalt:return
-	var wanted:=PLAIN_MOBILE if expanded_plain_fleet and plain_front_waves else MOBILE
+	var wanted:=(PLAIN_MOBILE if contain else CORE) if expanded_plain_fleet and plain_front_waves else MOBILE
 	if wanted==mobile_count:return
 	mobile_count=wanted
-	if wanted==PLAIN_MOBILE:
+	if wanted>=CORE:
 		# Replace the two historical inactive parked slots with real cars.
 		for i in range(MOBILE,mini(cars.size(),TOTAL)):
 			var replacement:=Car.new()
@@ -310,6 +314,19 @@ func start_chase(report: Vector2, direction: Vector2, sport_dynamics := false, d
 			Vector2(-58,34),Vector2(-68,-36),Vector2(-112,65),
 			Vector2(-118,-70),Vector2(-188,150),Vector2(-214,-158),
 			Vector2(-320,220),Vector2(-340,-235)])
+	if mobile_count>CORE:
+		formation.start(report,direction)
+		for slot in Formation.COUNT:
+			var at:=formation.offset(slot)
+			for attempt in 24:
+				var clear:=true
+				for other in offsets:
+					if at.distance_to(direction*other.x+direction.orthogonal()*other.y)<7.0:
+						clear=false
+						break
+				if clear:break
+				at=at.rotated(0.095)
+			offsets.append(Vector2(at.dot(direction),at.dot(direction.orthogonal())))
 	for i in mobile_count:
 		var car := cars[i]
 		var offset:Vector2 = offsets[i]
@@ -324,6 +341,7 @@ func start_chase(report: Vector2, direction: Vector2, sport_dynamics := false, d
 			wave_goal[i]=goal
 			wave_direction[i]=(goal-car.position).normalized()
 			car.heading=wave_direction[i].angle()
+		if i>=CORE:car.heading=(-direction).angle() if i<CORE+Formation.STREAM else direction.angle()
 		car.resolve_curbs()
 		car.wet_road = not open_road
 		car.sport = sport_dynamics
@@ -466,7 +484,7 @@ func dispatch_forward(player: Car) -> void:
 	var direction:=radio_velocity.normalized()
 	var index:=-1
 	var farthest:=0.0
-	for i in range(1,mobile_count):
+	for i in range(1,mini(CORE,mobile_count)):
 		if not active[i] or elapsed-dispatch_unit_at[i]<26.0:continue
 		var unit:=cars[i]
 		if unit.position.distance_to(player.position)<DISPATCH_HIDDEN_RANGE:continue
@@ -604,7 +622,7 @@ func pressure_step(player: Car,dt: float) -> void:
 	var fresh:=elapsed-radio_at<=RADIO_TTL and elapsed-radio_at>=RADIO_DELAY and radio_velocity.length()>=9.0
 	var index:=-1
 	var farthest:=0.0
-	for i in range(1,mobile_count):
+	for i in range(1,mini(CORE,mobile_count)):
 		if opposing_waves and i in wave_roles():continue
 		if not active[i] or elapsed-dispatch_unit_at[i]<18.0:continue
 		var delta:=cars[i].position-player.position
@@ -780,7 +798,7 @@ func wave_step(player: Car) -> void:
 	var anchor:=wave_anchor(player.position,direction)
 	wave_coverage=0
 	wave_visible=0
-	for i in mobile_count:
+	for i in mini(mobile_count,CORE):
 		if not active[i]:continue
 		var unit:=cars[i]
 		var delta:=unit.position-player.position
@@ -914,6 +932,10 @@ func collide_player(index: int, player: Car) -> void:
 	# and per-second budget caps. Historical difficulty remains unchanged.
 	var intensity:=1.15 if plain_asphalt and mobile_count>MOBILE else 1.0
 	var severity:=clampf((0.004+(closing-DAMAGE_MIN_CLOSING)*0.0065)*intensity,0.0,0.16)
+	# Dense incoming passes can arrive in clusters. Preserve physical
+	# responses but absorb repeat hits in the same burst.
+	if mobile_count>CORE and elapsed-latest_damage_time<1.3:
+		severity*=lerpf(0.54,0.23,smoothstep(2.0,9.0,player.velocity.length()))
 	var added:=minf(minf(severity,damage_budget),DAMAGE_CAP-police_damage)
 	if added<=0.0:return
 	police_damage=minf(DAMAGE_CAP,police_damage+added)
@@ -966,7 +988,7 @@ func step(player: Car, dt: float) -> void:
 			seen_count += 1
 			own_sight_at[i] = elapsed
 			team.last_seen = eye.last_seen
-			latest_velocity = eye.observed_velocity
+			if i<CORE or seen_count==1:latest_velocity = eye.observed_velocity
 		caught = caught or eye.state==Pursuit.CAUGHT
 		contact = maxf(contact,eye.contact_time)
 		# A unit reaching its individual blind timer must continue game search;
@@ -981,6 +1003,18 @@ func step(player: Car, dt: float) -> void:
 			# follow dispatch or sweep. The static collision is handled by Car.
 			unit.velocity = Vector2.ZERO
 			if player.position.distance_squared_to(unit.position)<OVERLAP_REACH_SQ: collide_player(i,player)
+			continue
+		if i>=CORE:
+			intercepting[i]=true
+			if i<CORE+Formation.STREAM and eye.state==Pursuit.CHASING and elapsed>6.0 and crossing.consider(i,unit,eye,elapsed):
+				crossing.start_hits=damaging_hits
+			if i==crossing.unit:
+				drivers[i].drive(unit,crossing.target,dt)
+				intercept_targets[i]=crossing.target
+				formation.routes[i-CORE]=unit.forward()
+			else:
+				intercept_targets[i]=formation.drive(i-CORE,unit,dt,player.position,cars)
+			if player.position.distance_squared_to(unit.position)<OVERLAP_REACH_SQ:collide_player(i,player)
 			continue
 		var report := eye.search_target(unit.position)
 		if i>0 and eye.state==Pursuit.LOST and radio_at>own_sight_at[i] and elapsed-radio_at<=RADIO_TTL and unit.position.distance_to(radio_report)>8.0:
@@ -1069,10 +1103,15 @@ func step(player: Car, dt: float) -> void:
 		drivers[i].drive(unit,report,dt)
 		any_sweep = any_sweep or eye.sweeping
 		if not metro or player.position.distance_squared_to(unit.position)<OVERLAP_REACH_SQ: collide_player(i,player)
-	for i in cars.size():
-		if active[i]:
+	if mobile_count>CORE:
+		resolve_open_pairs()
+	else:
+		for i in cars.size():
+			if not active[i]:continue
 			for j in range(i+1,cars.size()):
 				if active[j] and cars[i].position.distance_squared_to(cars[j].position)<(OVERLAP_REACH_SQ if metro else 25.0): cars[i].separate(cars[j])
+	if mobile_count>CORE:
+		formation.track(seen_count>0,team.last_seen,latest_velocity,dt)
 	if plain_asphalt and mobile_count>MOBILE:
 		crossing.observe(latest_velocity if seen_count>0 else Vector2.ZERO,dt)
 	if seen_count>0 and pending_at == -INF:
@@ -1102,3 +1141,24 @@ func disengage(player: Car,dt: float) -> void:
 		car.braking = car.velocity.length()>0.05
 		car.advance(dt)
 		player.separate(car)
+
+# Sort-and-sweep broad phase for a large fleet spread over a kilometre.
+# Resolve in identity order to keep deterministic pile-up behavior.
+func resolve_open_pairs()->void:
+	var sorted:Array[int]=[]
+	for i in cars.size():
+		if active[i]:sorted.append(i)
+	sorted.sort_custom(func(a,b):return cars[a].position.x<cars[b].position.x)
+	var pairs:Array[int]=[]
+	for a in sorted.size():
+		var i:=sorted[a]
+		for b in range(a+1,sorted.size()):
+			var j:=sorted[b]
+			if cars[j].position.x-cars[i].position.x>6.0:break
+			if absf(cars[j].position.y-cars[i].position.y)<6.0:
+				pairs.append(mini(i,j)*256+maxi(i,j))
+	pairs.sort()
+	for pair in pairs:
+		var i:=pair>>8
+		var j:=pair&255
+		if cars[i].position.distance_squared_to(cars[j].position)<OVERLAP_REACH_SQ:cars[i].separate(cars[j])

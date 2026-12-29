@@ -60,7 +60,7 @@ func run()->void:
 	check(tire.get_shader_parameter("rolling_surface")==true and tire.shader.code.contains("rolling_height(world.xz)"),"actual tire contact shader uses terrain rather than clipping all vertices to world y=0")
 	var all_models:=check_vehicle(scene.player,g.player) and check_vehicle(scene.police,g.police)
 	for i in scene.backup.size():all_models=all_models and check_vehicle(scene.backup[i],g.squad.cars[i+1])
-	check(all_models and scene.backup.size()==35,"all 36 mobile police and real player have actual projected contacts, including culled models")
+	check(all_models and scene.backup.size()==Run.Squad.PLAIN_MOBILE-1,"all mobile police and real player have actual projected contacts, including culled models")
 	var poses:=0
 	var wheel_valid:=true
 	var body_valid:=true

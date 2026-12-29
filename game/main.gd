@@ -269,14 +269,17 @@ func sync_world() -> void:
 		if node.visible:
 			var car = game.squad.cars[i+1]
 			var phase:=0.5+0.49*sin(game.elapsed*18.0+i*2.4) if plain_asphalt else (1.0-pulse if i==0 else pulse)
-			node.sync(car,phase)
+			if plain_asphalt:
+				var far_away:bool=game.started and car.position.distance_squared_to(game.player.position)>(45.0*45.0 if hud.mobile_mode else 70.0*70.0)
+				node.sync_patrol(car,phase,far_away)
+			else:node.sync(car,phase)
 			pose = Vector4(car.position.x,car.position.y,car.forward().x,car.forward().y)
 			if game.stage!=Run.HUNT or (plain_asphalt and car.position.distance_squared_to(game.player.position)>55.0*55.0):
 				node.blue.light_energy = 0.0
 				node.red.light_energy = 0.0
-		elif plain_asphalt:
-			# Keep all mobile visual identities projected even when their
-			# geometry is culled. No expensive paint/light updates hidden.
+		elif plain_asphalt and not game.started:
+			# Establish every support pose on reset. Hidden units still
+			# simulate but only rebuild a visual pose on re-entry.
 			node.sync_ground_pose(game.squad.cars[i+1])
 		if i<3 and not game.metro and not road_only: city.road.set_shader_parameter("patrol_%d" % (i+1),pose)
 	if not road_only:

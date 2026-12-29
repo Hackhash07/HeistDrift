@@ -78,7 +78,7 @@ func run()->void:
 	await snap("10-dodge")
 	scene.reset()
 	var hit:=false
-	for tick in 2400:
+	for tick in 7200:
 		var player:=scene.game.player
 		var brake:=player.velocity.length()>1.0 and player.velocity.dot(player.forward())>0.0
 		scene.step_simulation(1.0 if tick<150 else (-1.0 if brake else 0.0),0.0,false,DT)
@@ -90,7 +90,7 @@ func run()->void:
 		if scene.game.finished():break
 	print("Rendered damage end ",scene.game.squad.police_damage," hits ",scene.game.squad.damaging_hits," elapsed ",scene.game.elapsed)
 	if not hit or not scene.game.finished() or scene.game.squad.police_damage<1.0:failures+=1
-	await snap("08-caught")
+	if scene.game.finished():await snap("08-caught")
 	scene.reset()
 	if scene.game.started or scene.game.squad.police_damage>0.0:failures+=1
 	root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED

@@ -25,7 +25,7 @@ func run()->void:
 	check(scene.rain.material==null and not scene.rain.visible and scene.spray==null and g.traffic==null and scene.commuters.is_empty(),"no weather, civilian simulation or background city")
 	var no_parked:=true
 	for unit in g.squad.cars:no_parked=no_parked and not unit.parked
-	check(g.squad.count_active()==Squad.PLAIN_MOBILE and g.squad.mobile_count==Squad.PLAIN_MOBILE and g.squad.cars.size()==Squad.PLAIN_MOBILE and scene.backup.size()==Squad.PLAIN_MOBILE-1 and no_parked,"36 actual mobile cruisers, matching models, no parked or roadblock slots")
+	check(g.squad.count_active()==Squad.PLAIN_MOBILE and g.squad.mobile_count==Squad.PLAIN_MOBILE and g.squad.cars.size()==Squad.PLAIN_MOBILE and scene.backup.size()==Squad.PLAIN_MOBILE-1 and no_parked,"156 actual mobile cruisers, matching models, no parked or roadblock slots")
 	check(scene.city.road.shader.resource_path.ends_with("plain_asphalt.gdshader") and scene.city.road.get_shader_parameter("asphalt_color") is Texture2D and scene.city.road.get_shader_parameter("asphalt_pbr") is Texture2D and not scene.city.road.shader.code.contains("stripe("),"downloaded actual dry asphalt color and packed normal/roughness/height, no painted lane code")
 	check(not g.player.wet_road and g.player.surface_grip==1.0 and scene.sound.mix_levels(g)[7]==0.0,"dry grip and no rain audio")
 	var clear:=true

@@ -55,7 +55,7 @@ func go()->void:
 	var scene:Main=load("res://main.tscn").instantiate()
 	root.add_child(scene);scene.set_process(false);scene.set_physics_process(false)
 	check(scene.plain_asphalt and scene.city.road_only and scene.city.open_road_scene==null and scene.game.player.arcade_dry_fx and not scene.game.player.realistic_dry,"actual uninterrupted dry solo chase and old arcade handling")
-	check(scene.game.squad.cars.size()==Squad.PLAIN_MOBILE and scene.backup.size()==Squad.PLAIN_MOBILE-1 and Hud.fleet_mobile_count(scene.game)==Squad.PLAIN_MOBILE,"actual 36 mobile simulation/render pool and truthful count")
+	check(scene.game.squad.cars.size()==Squad.PLAIN_MOBILE and scene.backup.size()==Squad.PLAIN_MOBILE-1 and Hud.fleet_mobile_count(scene.game)==Squad.PLAIN_MOBILE,"actual 156 mobile simulation/render pool and truthful count")
 	check(scene.touch.touch_mode and scene.hud.mobile_mode and not scene.game.started,"portrait touch enabled directly without lobby")
 	for phone in [Vector2i(390,844),Vector2i(360,800),Vector2i(320,640),Vector2i(320,568)]:
 		root.size=phone
@@ -104,7 +104,7 @@ func go()->void:
 	scene.update_camera(1.0)
 	check(not scene.portrait_camera_active,"touch rear view delegates to original safe chase camera")
 	scene.touch.clear_holds()
-	# Last true fleet unit (index 35) is represented in nearest/closing
+	# Last true fleet unit is represented in nearest/closing
 	# statistics and actual render pool, never mislabelled as roadblock.
 	var g:=scene.game
 	g.player.position=Vector2.ZERO;g.player.heading=0;g.player.velocity=Vector2(10,0)

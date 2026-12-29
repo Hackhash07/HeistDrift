@@ -11,6 +11,7 @@ var count:=0
 var pass_time:=0.0
 var start_hits:=0
 var dodges:=0
+var steered:=false
 var origin:=Vector2.ZERO
 var course:=Vector2.ZERO
 var celebrate_until:=0.0
@@ -40,6 +41,7 @@ func consider(index:int,car,eye,now:float)->bool:
 	origin=eye.last_seen
 	course=axis
 	pass_time=now+eta
+	steered=false
 	unit=index
 	until=now+eta+0.3
 	ready=until+4.0
@@ -49,9 +51,11 @@ func consider(index:int,car,eye,now:float)->bool:
 # Score only an actual change of line without taking a hit. The prediction
 # remains frozen even if the player turns or the cruiser loses sight.
 func resolve(player,now:float,hits:int)->void:
-	if unit<0 or now<until:return
+	if unit<0:return
+	steered=steered or absf(player.steering)>0.20
+	if now<until:return
 	# A full car width is enough for a late glancing miss.
-	if hits==start_hits and absf((player.position-origin).cross(course))>2.0:
+	if steered and hits==start_hits and absf((player.position-origin).cross(course))>2.0:
 		dodges+=1
 		celebrate_until=now+1.4
 	unit=-1

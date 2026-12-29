@@ -368,7 +368,7 @@ func draw_mobile()->void:
 		for i in fleet_mobile_count(game):mobile_active+=int(game.squad.active[i])
 	mobile_text(Vector2(pressure.position.x+8*u,pressure.position.y+20*u),"%d / %d POLICE"%[mobile_active,fleet_mobile_count(game)],12,u,ICE)
 	mobile_text(Vector2(pressure.position.x+8*u,pressure.position.y+42*u),"%d NEARBY"%stats.nearby,12,u,CYAN)
-	mobile_text(Vector2(pressure.position.x+8*u,pressure.position.y+63*u),"%d CLOSING"%stats.closing,12,u,GOLD)
+	mobile_text(Vector2(pressure.position.x+8*u,pressure.position.y+63*u),"%d INBOUND"%stats.oncoming,12,u,GOLD)
 	mobile_text(Vector2(pressure.position.x+8*u,pressure.position.y+84*u),"%d AHEAD"%stats.ahead,12,u,RED)
 	if not portrait and not game.started and not game.finished():
 		var message:=Rect2(size.x*0.25,size.y*(0.34 if portrait else 0.46),size.x*0.50,38*u)
@@ -412,6 +412,7 @@ static func mobile_metrics(g:Run) -> Dictionary:
 	var nearest:=INF
 	var nearby:=0
 	var ahead:=0
+	var oncoming:=0
 	var closing:=0
 	if g.squad==null:
 		var delta:=g.police.position-g.player.position
@@ -427,9 +428,12 @@ static func mobile_metrics(g:Run) -> Dictionary:
 			var distance:=delta.length()
 			nearest=minf(nearest,distance)
 			if distance<=200.0: nearby+=1
-			if distance<=230.0 and delta.dot(g.player.forward())>12.0: ahead+=1
+			if distance<=230.0 and delta.dot(g.player.forward())>12.0:
+				ahead+=1
+				if unit.velocity.dot(g.player.forward())< -5 and unit.velocity.dot(delta)< -4*distance:
+					oncoming+=1
 			if distance>1.0 and distance<=500.0 and (g.player.velocity-unit.velocity).dot(delta/distance)>5.0: closing+=1
-	return {"nearest":nearest,"nearby":nearby,"ahead":ahead,"closing":closing}
+	return {"nearest":nearest,"nearby":nearby,"ahead":ahead,"closing":closing,"oncoming":oncoming}
 
 func squad_panel(x: float,y: float) -> void:
 	var squad := game.squad
@@ -440,7 +444,7 @@ func squad_panel(x: float,y: float) -> void:
 		if game.damage_capture:
 			var stats:=mobile_metrics(game)
 			label(x+17,y+88,"%d NEARBY  /  %d AHEAD" % [stats.nearby,stats.ahead],18,CYAN)
-			label(x+17,y+115,("%d ONCOMING / %d VISIBLE" % [squad.wave_coverage,squad.wave_visible]) if squad.opposing_waves else ("%d CLOSING  /  %d INTERCEPT" % [stats.closing,squad.intercepting.count(true)]),17,ICE)
+			label(x+17,y+115,("%d ONCOMING / %d CLOSING" % [stats.oncoming,stats.closing]) if squad.opposing_waves else ("%d CLOSING  /  %d INTERCEPT" % [stats.closing,squad.intercepting.count(true)]),17,ICE)
 			label(x+17,y+139,("Orange head-on · Cyan intercept" if game.plain_asphalt else "Orange head-on · Gold block"),16,MUTED)
 		elif game.mission:
 			label(x+17,y+88,"Pursuit lasts to delivery",17,MUTED)

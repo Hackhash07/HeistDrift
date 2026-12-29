@@ -40,7 +40,7 @@ var escape_notice := 0.0
 var capture_speed := 0.0
 
 
-func _init(district := false, heist := false, hard := false, expanded := false, sport_dynamics := true, damage_rule := true, dry_open_road := false, uninterrupted := false) -> void:
+func _init(district := false, heist := false, hard := false, expanded := false, sport_dynamics := true, damage_rule := true, dry_open_road := false, uninterrupted := false,containment:=true) -> void:
 	metro = expanded and hard and district
 	road_only = dry_open_road and metro and not heist
 	plain_asphalt=uninterrupted and road_only
@@ -66,6 +66,7 @@ func _init(district := false, heist := false, hard := false, expanded := false, 
 		squad = Squad.new(police,driver,pursuit,metro)
 		if metro and not road_only: squad.traffic_cars=traffic.cars
 		if road_only:
+			squad.contain=containment
 			squad.open_road=true
 			squad.plain_asphalt=plain_asphalt
 			squad.occluded_dispatch_allowed=false

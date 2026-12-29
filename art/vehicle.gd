@@ -4,6 +4,7 @@ const Boxes = preload("res://art/boxes.gd")
 const Car = preload("res://game/car.gd")
 const RoadProfile=preload("res://game/road_profile.gd")
 const PAINT = preload("res://art/coachwork.gdshader")
+const Detail=preload("res://art/vehicle_detail.gd")
 const DARK := "0c1220"
 const ORANGE := "ff8929"
 const METAL := "788599"
@@ -19,6 +20,16 @@ var previous := Vector2.ZERO
 var bar_blue:StandardMaterial3D
 var bar_red:StandardMaterial3D
 var body_finish: ShaderMaterial
+var cabin_finish:ShaderMaterial
+var body_profile:Array=[]
+static var loft_cache:Dictionary={}
+static var seam_mesh:ArrayMesh
+static var seam_paint:StandardMaterial3D
+static var roof_paint:StandardMaterial3D
+static var lamp_paint:StandardMaterial3D
+static var tire_paint:StandardMaterial3D
+static var rim_paint:StandardMaterial3D
+static var dry_police_tire:ShaderMaterial
 # Optional visual contact only; the authoritative car remains 2D.
 var terrain_contact:=false
 var wheel_anchors:Array[Vector2]=[]
@@ -28,55 +39,107 @@ var wheel_contact_support:Array[float]=[]
 var chassis_grade:=Vector2.ZERO
 
 
-# Each station defines longitudinal location, body half-width and shoulder height.
-# Join the rings with a continuous mesh and taper both the glasshouse and bumpers.
-func loft(stations: Array, cabin: bool, color: String) -> void:
-	var skin := SurfaceTool.new()
+# Rounded original profile; the shared meshes are generated just once for
+# the huge patrol fleet. Finer rings preserve the legal wheel arch openings.
+static func cross_section(x:float,w:float,h:float,cabin:bool)->Array[Vector2]:
+	if cabin:
+		return [Vector2(0.88,w),Vector2(lerpf(0.88,h,0.32),w*0.98),Vector2(h-0.07,w*0.84),Vector2(h,w*0.69),Vector2(h+0.017,0)]
+	var low:=0.21
+	var dx:=absf(absf(x)-1.43)
+	if dx<0.47:low=0.39+sqrt(0.47*0.47-dx*dx)
+	low=minf(low,h-0.12)
+	var mid:=maxf(low+0.015,0.40)
+	var shoulder:=maxf(low+0.062,h-0.17)
+	return [Vector2(low,w*0.88),Vector2(mid,w*0.976),Vector2(lerpf(mid,shoulder,0.55),w*1.009),Vector2(shoulder,w*1.025),Vector2(lerpf(shoulder,h,0.62),w*0.985),Vector2(h,w*0.86),Vector2(h+0.024,0.0)]
+
+static func sample_station(stations:Array,x:float)->Vector3:
+	for i in range(stations.size()-1):
+		var a:Vector3=Vector3(stations[i][0],stations[i][1],stations[i][2])
+		var b:Vector3=Vector3(stations[i+1][0],stations[i+1][1],stations[i+1][2])
+		if x<=b.x:
+			return a.lerp(b,clampf((x-a.x)/maxf(b.x-a.x,0.001),0.0,1.0))
+	var last:Array=stations.back()
+	return Vector3(last[0],last[1],last[2])
+
+static func make_loft(stations:Array,cabin:bool)->ArrayMesh:
+	var skin:=SurfaceTool.new()
 	skin.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var prev := PackedVector3Array()
-	for station in stations:
-		var x: float = station[0]
-		var w: float = station[1]
-		var h: float = station[2]
-		var low := 0.21
-		var dx := absf(absf(x)-1.43)
-		if dx < 0.47:
-			low = 0.39 + sqrt(0.47*0.47-dx*dx)
-		var ring := PackedVector3Array()
+	skin.set_smooth_group(0)
+	var samples:Array[Vector3]=[]
+	for i in range(stations.size()-1):
+		var a:Vector3=Vector3(stations[i][0],stations[i][1],stations[i][2])
+		var b:Vector3=Vector3(stations[i+1][0],stations[i+1][1],stations[i+1][2])
+		var divisions:=maxi(1,ceili((b.x-a.x)/0.18))
+		for step_index in divisions:samples.append(a.lerp(b,float(step_index)/divisions))
+	var last:Array=stations.back()
+	samples.append(Vector3(last[0],last[1],last[2]))
+	var previous_ring:PackedVector3Array=[]
+	for station_index in samples.size():
+		var station:=samples[station_index]
+		var points:=cross_section(station.x,station.y,station.z,cabin)
+		var ring:=PackedVector3Array()
 		for side in [-1,1]:
-			var points: Array
-			if cabin:
-				points = [[0.88, w], [h-0.065,w*0.81], [h,w*0.7], [h+0.017,0.0]]
-			else:
-				points = [[low,w*0.9], [maxf(low,0.4),w*0.995],
-					[maxf(low+0.015,h-0.17),w*1.025], [h-0.062,w], [h,w*0.87], [h+0.024,0.0]]
-			if side == 1:
-				points.reverse()
-			for p in points:
-				if side == 1 and p[1] == 0.0:
-					continue
-				ring.append(Vector3(x,p[0],p[1]*side))
-		if not prev.is_empty():
-			for i in range(ring.size()):
-				var j := (i+1)%ring.size()
-				for point in [prev[i],ring[i],ring[j],prev[i],ring[j],prev[j]]:
-					skin.add_vertex(point)
-		if station == stations.front() or station == stations.back():
+			var row:=points.duplicate()
+			if side==1:row.reverse()
+			for point in row:
+				if side==1 and point.y==0.0:continue
+				ring.append(Vector3(station.x,point.x,point.y*side))
+		if not previous_ring.is_empty():
+			for i in ring.size():
+				var j:=(i+1)%ring.size()
+				for point in [previous_ring[i],ring[i],ring[j],previous_ring[i],ring[j],previous_ring[j]]:skin.add_vertex(point)
+		if station_index==0 or station_index==samples.size()-1:
 			for j in range(1,ring.size()-1):
-				skin.add_vertex(ring[0])
-				skin.add_vertex(ring[j])
-				skin.add_vertex(ring[j+1])
-		prev = ring
+				for point in [ring[0],ring[j],ring[j+1]]:skin.add_vertex(point)
+		previous_ring=ring
 	skin.generate_normals()
-	var mesh := MeshInstance3D.new()
-	mesh.mesh = skin.commit()
-	var coat := ShaderMaterial.new()
-	coat.shader = PAINT
+	skin.index()
+	return skin.commit()
+
+func loft(stations:Array,cabin:bool,color:String)->void:
+	if not cabin:body_profile=stations
+	var key:=str(stations)+str(cabin)
+	if not loft_cache.has(key):loft_cache[key]=make_loft(stations,cabin)
+	var mesh:=MeshInstance3D.new()
+	mesh.name="RoundedGlasshouse" if cabin else "RoundedCoachwork"
+	mesh.mesh=loft_cache[key]
+	var coat:=ShaderMaterial.new()
+	coat.shader=PAINT
 	coat.set_shader_parameter("lacquer",Color(color))
-	coat.set_shader_parameter("clearcoat",0.14 if cabin else 0.32)
-	mesh.material_override = coat
-	if not cabin: body_finish=coat
+	coat.set_shader_parameter("clearcoat",0.20 if cabin else 0.40)
+	coat.set_shader_parameter("glazing",cabin)
+	mesh.material_override=coat
+	if cabin:cabin_finish=coat
+	else:body_finish=coat
 	chassis.add_child(mesh)
+
+func side_surface(x:float,y:float)->float:
+	var station:=sample_station(body_profile,x)
+	var row:=cross_section(x,station.y,station.z,false)
+	for i in range(row.size()-1):
+		if y<=row[i+1].x:
+			return lerpf(row[i].y,row[i+1].y,clampf((y-row[i].x)/maxf(row[i+1].x-row[i].x,0.002),0.0,1.0))
+	return row.back().y
+
+func seam_strip(tool:SurfaceTool,a:Vector2,b:Vector2,side:float)->void:
+	var normal:=(b-a).normalized().orthogonal()*0.006
+	for p in [a-normal,b-normal,b+normal,a-normal,b+normal,a+normal]:
+		tool.add_vertex(Vector3(p.x,p.y,side*(side_surface(p.x,p.y)+0.007)))
+
+func panel_seams()->void:
+	if seam_mesh==null:
+		var tool:=SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for side in [-1.0,1.0]:
+			for x in [-0.93,0.04,0.93]:
+				for i in 7:
+					seam_strip(tool,Vector2(x,0.49+0.057*i),Vector2(x,0.49+0.057*(i+1)),side)
+			for i in 16:
+				seam_strip(tool,Vector2(-0.93+1.86*i/16.0,0.49),Vector2(-0.93+1.86*(i+1)/16.0,0.49),side)
+		tool.generate_normals()
+		seam_mesh=tool.commit()
+		seam_paint=Detail.material(Color(0.025,0.027,0.029),0.72)
+	Detail.part(chassis,seam_mesh,Vector3.ZERO,seam_paint,"DoorShutLines")
 
 
 func build(is_police: bool) -> void:
@@ -93,8 +156,13 @@ func build(is_police: bool) -> void:
 		[1.88,1.06,0.94],[1.92,1.045,0.92],[2.25,0.97,0.8],[2.4,0.82,0.68]],false,paint)
 	loft([[-1.76,0.78,1.04],[-1.45,0.91,1.17],[-0.83,0.93,height],
 		[-0.51,0.94,height+0.07],[0.28,0.91,height+0.055],[1.12,0.83,0.99]],true,"101c32")
+	if is_police:body_finish.set_shader_parameter("patrol_livery",true)
+	panel_seams()
 	var b := Boxes.new()
-	b.box(Vector3(-0.17,height+0.082,0),Vector3(1.07,0.044,1.30),roof)
+	if roof_paint==null:roof_paint=Detail.material(Color("e9e9e6"),0.31,0.08)
+	if is_police:
+		Detail.part(chassis,Detail.rounded_box(Vector3(1.09,0.064,1.30),0.027),Vector3(-0.17,height+0.082,0),roof_paint,"CurvedRoofPanel")
+	else:b.box(Vector3(-0.17,height+0.082,0),Vector3(1.07,0.044,1.30),roof)
 	b.box(Vector3(-2.409,0.687,0),Vector3(0.04,0.37,1.75),DARK)
 	b.box(Vector3(-2.438,0.72,0),Vector3(0.024,0.022,1.64),"ff1936",1.6)
 	b.box(Vector3(-2.42,0.34,0),Vector3(0.1,0.21,1.81),DARK)
@@ -110,7 +178,10 @@ func build(is_police: bool) -> void:
 		b.box(Vector3(-2.442,0.7,side*0.838),Vector3(0.046,0.14,0.039),"ff143b",2.1)
 		brakes.box(Vector3(-2.467,0.7,side*0.62),Vector3(0.02,0.049,0.36),"ff1029",4.0)
 		b.box(Vector3(-2.109,0.896,side*1.061),Vector3(0.314,0.045,0.04),"ff1941",1.3)
-		b.box(Vector3(2.317,0.724,side*0.717),Vector3(0.13,0.089,0.488),"c4eeff",2.1)
+		if lamp_paint==null:lamp_paint=Detail.material(Color("222c38"),0.22,0.32)
+		Detail.part(chassis,Detail.rounded_box(Vector3(0.10,0.17,0.53),0.038),Vector3(2.365,0.724,side*0.717),lamp_paint,"HeadlightHousing")
+		Detail.part(chassis,Detail.rounded_box(Vector3(0.069,0.19,0.54),0.033),Vector3(-2.414,0.709,side*0.62),lamp_paint,"TaillightHousing")
+		b.box(Vector3(2.426,0.730,side*0.717),Vector3(0.029,0.059,0.42),"c4eeff",1.25)
 		b.box(Vector3(2.387,0.44,side*0.71),Vector3(0.079,0.044,0.22),"6cdeff",2.0)
 		b.box(Vector3(-0.24,1.159,side*0.834),Vector3(0.1,0.39,0.048),DARK)
 		b.box(Vector3(0.65,1.059,side*1.028),Vector3(0.14,0.073,0.33),DARK)
@@ -126,7 +197,8 @@ func build(is_police: bool) -> void:
 		if is_police:
 			# Black body, white door panels and roof, high-contrast
 			# black lettering. Preserve actual lights and source geometry.
-			b.box(Vector3(0,0.685,side*1.105),Vector3(2.04,0.48,0.038),"f2f2ef")
+			# White livery now follows the actual curved paint surface.
+			# Distant LOD retains its own simplified white panels.
 			badge("POLICE",Vector3(0,0.70,side*1.131),side,0.005,"08090b")
 		else:
 			b.box(Vector3(-2.03,1.133,side*0.653),Vector3(0.091,0.274,0.055),DARK)
@@ -172,8 +244,13 @@ func configure_distance_detail()->void:
 	distant.visible=false
 	distant.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(distant)
+	if dry_police_tire==null:
+		dry_police_tire=ShaderMaterial.new()
+		dry_police_tire.shader=preload("res://art/dry_rubber.gdshader")
+		dry_police_tire.set_shader_parameter("rolling_surface",true)
 	for wheel in wheels:
 		var pieces:=wheel.get_child(0).get_children()
+		if not pieces.is_empty():pieces[0].material_override=dry_police_tire
 		for i in range(1,pieces.size()):
 			pieces[i].visibility_range_end=55.0
 			pieces[i].visibility_range_end_margin=4.0
@@ -247,21 +324,16 @@ func cylinder(parent: Node3D, at: Vector3, radius: float, depth: float, paint: S
 
 
 func add_wheel(axle: float, side: float) -> void:
-	var wheel := Node3D.new()
-	wheel.position = Vector3(axle,0.395,side*0.984)
-	add_child(wheel)
-	wheels.append(wheel)
-	var hub := Node3D.new()
-	wheel.add_child(hub)
-	cylinder(hub,Vector3.ZERO,0.394,0.311,"0a0d16",Vector3.RIGHT)
-	cylinder(hub,Vector3.ZERO,0.298,0.315,METAL,Vector3.RIGHT)
-	cylinder(hub,Vector3.ZERO,0.275,0.318,"1a2031",Vector3.RIGHT)
-	cylinder(hub,Vector3.ZERO,0.081,0.358,"e9b968",Vector3.RIGHT)
-	var spokes := Boxes.new()
-	for i in range(5):
-		spokes.frame = Transform3D(Basis(Vector3.BACK,TAU*i/5),Vector3.ZERO)
-		spokes.box(Vector3(0.16,0,side*0.164),Vector3(0.255,0.058,0.02),"b5c9e5")
-	spokes.build(hub)
+	var wheel:=Node3D.new()
+	wheel.position=Vector3(axle,0.395,side*0.984)
+	add_child(wheel);wheels.append(wheel)
+	var hub:=Node3D.new();wheel.add_child(hub)
+	if tire_paint==null:
+		tire_paint=Detail.material(Color(0.022,0.024,0.028),0.86)
+		rim_paint=Detail.material(Color(0.43,0.47,0.51),0.26,0.82)
+	Detail.part(hub,Detail.tire_mesh(),Vector3.ZERO,tire_paint,"RoundedPatrolTire")
+	Detail.part(hub,Detail.rim_mesh(),Vector3.ZERO,rim_paint,"OpenMetalAlloy")
+	Detail.brake_detail(wheel,side,false)
 
 
 func beacon(z: float, tint: String) -> OmniLight3D:
@@ -388,6 +460,11 @@ func sync(car: Car, pulse: float) -> void:
 		body_finish.set_shader_parameter("damage",car.damage)
 		body_finish.set_shader_parameter("origin_xz",car.position)
 		body_finish.set_shader_parameter("facing",car.forward())
+		body_finish.set_shader_parameter("body_inverse",chassis.global_transform.affine_inverse())
+		body_finish.set_shader_parameter("panel_wear",car.panel_wear)
+	if cabin_finish!=null:
+		cabin_finish.set_shader_parameter("daylight",body_finish.get_shader_parameter("daylight"))
+		cabin_finish.set_shader_parameter("body_inverse",chassis.global_transform.affine_inverse())
 	if blue!=null:
 		if terrain_contact:
 			bar_red.emission_energy_multiplier=0.12+4.0*smoothstep(0.52,0.82,pulse)

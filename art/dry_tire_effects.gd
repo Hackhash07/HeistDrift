@@ -23,6 +23,7 @@ class Puff:
 	var spin:=0.0
 	var seed:=0.0
 	var variant:=0
+	var dust:=false
 class Chip:
 	var position:Vector3
 	var velocity:Vector3
@@ -38,6 +39,7 @@ var marks:MultiMeshInstance3D
 var smoke_node:MultiMeshInstance3D
 var debris_node:MultiMeshInstance3D
 var brake_credit:=0.0
+var dust_credit:=0.0
 var trail_time:=0.0
 var mark_cursor:=0
 var mark_count:=0
@@ -63,12 +65,11 @@ func _ready()->void:
 	quad.size=Vector2.ONE
 	quad.material=smoke_material
 	smoke_node=pool(quad,SMOKE_CAP,true,"RollingTireSmoke")
-	var chip_mesh:=BoxMesh.new()
-	chip_mesh.size=Vector3.ONE
+	var chip_mesh:=build_flying_chip()
 	var chip_mat:=StandardMaterial3D.new()
-	chip_mat.albedo_color=Color(0.20,0.18,0.15)
+	chip_mat.albedo_color=Color(0.13,0.13,0.12)
 	chip_mat.roughness=0.95
-	chip_mesh.material=chip_mat
+	chip_mesh.surface_set_material(0,chip_mat)
 	debris_node=pool(chip_mesh,DEBRIS_CAP,false,"TinyRubberDebris")
 	var mark_mesh:=PlaneMesh.new()
 	mark_mesh.size=Vector2.ONE
@@ -77,6 +78,22 @@ func _ready()->void:
 	mark_mesh.material=mark_mat
 	marks=pool(mark_mesh,MARK_CAP,true,"PersistentRearTireMarks")
 	reset()
+
+# Small irregular actual triangulated asphalt/rubber fragment; use flat
+# facets rather than a cube. The same bounded MultiMesh pool renders them.
+func build_flying_chip()->ArrayMesh:
+	var ring:=[Vector3(0.6,-0.1,0.06),Vector3(0.25,-0.15,0.40),Vector3(-0.42,-0.12,0.35),Vector3(-0.58,-0.18,-0.10),Vector3(-0.12,-0.12,-0.46),Vector3(0.42,-0.16,-0.29)]
+	var top:=Vector3(-0.09,0.46,0.04)
+	var base:=Vector3(0.04,-0.35,-0.06)
+	var surface:=SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in ring.size():
+		var j:=(i+1)%ring.size()
+		for point in [ring[i],ring[j],top,ring[j],ring[i],base]:
+			surface.set_smooth_group(-1)
+			surface.add_vertex(point)
+	surface.generate_normals()
+	return surface.commit()
 
 func pool(mesh:Mesh,capacity:int,custom:bool,label:String)->MultiMeshInstance3D:
 	var mm:=MultiMesh.new()
@@ -141,7 +158,7 @@ func configure_from_wheels(wheels:Array[Node3D])->void:
 func reset()->void:
 	smoke.clear();debris.clear();mark_records.clear()
 	last_contacts.clear();mark_anchors.clear()
-	brake_credit=0.0
+	brake_credit=0.0;dust_credit=0.0
 	trail_time=0.0
 	mark_cursor=0;mark_count=0;mark_total=0
 	emit_credit=0.0;debris_credit=0.0;last_intensity=0.0
@@ -192,6 +209,17 @@ func tick_sample(position:Vector2,heading:float,velocity:Vector2,energy:float,dt
 			for i in chips:spawn_chip(rear[side],heading,velocity,side)
 	else:
 		emit_credit=0.0;debris_credit=0.0
+	# Contact abrasion lifts a trace of low, warm dust separately from
+	# hot rubber vapor. No fake dust from ordinary free rolling; only
+	# genuine slip or sustained hard brake scrub can emit it.
+	var abrasion:=maxf(smoothstep(0.09,0.75,e)*0.72,smoothstep(0.18,0.75,scrub))*smoothstep(3.0,12.0,speed) if active else 0.0
+	if abrasion>0.002:
+		dust_credit+=dt*13.0*abrasion
+		var dust_count:=mini(2,int(dust_credit));dust_credit-=dust_count
+		for i in dust_count:
+			var index:=rng.randi_range(0,1)
+			spawn_puff(rear[index],heading,velocity,abrasion,index,true)
+	else:dust_credit=0.0
 	# Hard braking flicks grit without pretending the tires are drifting.
 	if active and scrub>0.15 and heat<0.01:
 		brake_credit+=dt*scrub*18.0
@@ -220,9 +248,10 @@ func tick_sample(position:Vector2,heading:float,velocity:Vector2,energy:float,dt
 func surface_height(at:Vector2)->float:
 	return RoadProfile.height(at) if terrain_contact else 0.0
 
-func spawn_puff(at:Vector2,heading:float,velocity:Vector2,heat:float,side:int)->void:
+func spawn_puff(at:Vector2,heading:float,velocity:Vector2,heat:float,side:int,is_dust:bool=false)->void:
 	if smoke.size()>=SMOKE_CAP:smoke.pop_front()
 	var p:=Puff.new()
+	p.dust=is_dust
 	var forward:=Vector2.from_angle(heading)
 	var lateral:=forward.orthogonal()*(-1.0 if side==0 else 1.0)
 	var v:=velocity*0.13-forward*rng.randf_range(0.55,1.35)+lateral*rng.randf_range(0.18,0.58)
@@ -236,6 +265,14 @@ func spawn_puff(at:Vector2,heading:float,velocity:Vector2,heat:float,side:int)->
 	p.spin=rng.randf_range(-1.8,1.8)
 	p.seed=rng.randf()*TAU
 	p.variant=rng.randi_range(0,3)
+	if p.dust:
+		# Cool dust travels closer to the surface, settling faster than
+		# warm rubber smoke with less opacity and a broader low cloud.
+		p.velocity.y*=0.42
+		p.lifetime=rng.randf_range(0.48,0.83)
+		p.spread*=0.81
+		p.alpha*=0.52
+		p.spin*=0.58
 	smoke.append(p)
 
 func spawn_chip(at:Vector2,heading:float,velocity:Vector2,side:int)->void:
@@ -258,7 +295,7 @@ func advance_particles(dt:float)->void:
 		if p.age>=p.lifetime:smoke.remove_at(i);continue
 		var curl:=Vector3(cos(p.seed+p.age*4.1),0,sin(p.seed+p.age*4.1))*0.18
 		p.velocity.x*=exp(-dt*0.86);p.velocity.z*=exp(-dt*0.86)
-		p.velocity.y=minf(0.86,p.velocity.y+dt*0.24)
+		p.velocity.y=minf(0.86,p.velocity.y+dt*0.24) if not p.dust else maxf(-0.16,p.velocity.y-dt*0.19)
 		p.position+=(p.velocity+curl)*dt
 		p.position.y=maxf(surface_height(Vector2(p.position.x,p.position.z))+CONTACT_HEIGHT,p.position.y)
 		p.rotation+=p.spin*dt
@@ -316,11 +353,12 @@ func update_instances()->void:
 	for i in render_order.size():
 		var p:Puff=render_order[i]
 		var t:=p.age/p.lifetime
-		var diameter:=(0.44+2.05*pow(t,0.70))*p.spread
+		var diameter:=(0.38+(1.40 if p.dust else 2.05)*pow(t,0.70))*p.spread
 		var opacity:=p.alpha*smoothstep(0.0,0.09,t)*(1.0-smoothstep(0.38,1.0,t))
-		var center:=p.position+Vector3.UP*(diameter*0.13)
-		mm.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3(diameter,diameter*0.86,1.0)),center))
-		mm.set_instance_custom_data(i,Color(opacity,t,float(p.variant)/3.0,fposmod(p.rotation/TAU,1.0)))
+		var center:=p.position+Vector3.UP*(diameter*(0.05 if p.dust else 0.13))
+		mm.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3(diameter,diameter*(0.43 if p.dust else 0.86),1.0)),center))
+		# Integer code in Z encodes atlas tile and dust classification.
+		mm.set_instance_custom_data(i,Color(opacity,t,float(p.variant+(4 if p.dust else 0))/7.0,fposmod(p.rotation/TAU,1.0)))
 	mm=debris_node.multimesh
 	mm.visible_instance_count=debris.size()
 	for i in debris.size():

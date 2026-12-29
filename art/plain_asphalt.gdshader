@@ -22,6 +22,28 @@ float noise2(vec2 p) {
 	return mix(mix(hash21(i),hash21(i+vec2(1.0,0.0)),f.x),
 		mix(hash21(i+vec2(0.0,1.0)),hash21(i+vec2(1.0,1.0)),f.x),f.y);
 }
+// A staggered jittered cell of coarse exposed mineral chips. The
+// photographed maps supply the finer asphalt microstructure; this layer
+// represents irregular 3–5 cm exposed chips at the nearest view only.
+vec2 mineral(vec2 p) {
+	vec2 cell=floor(p);
+	float closest=2.0;
+	float tint=0.5;
+	for (int y=0; y<=1; y++) {
+		for (int x=0; x<=1; x++) {
+			vec2 index=cell+vec2(float(x),float(y));
+			vec2 offset=vec2(hash21(index+vec2(13.1,7.2)),hash21(index+vec2(-6.9,18.4)));
+			vec2 stone=index+0.43*(offset-0.5);
+			vec2 v=abs(p-stone);
+			float d=mix(length(v),max(v.x,v.y),0.37);
+			if (d<closest) {
+				closest=d;
+				tint=hash21(index+vec2(77.0,-53.0));
+			}
+		}
+	}
+	return vec2(closest,tint);
+}
 void vertex() {
 	world_xz=(MODEL_MATRIX*vec4(VERTEX,1.0)).xz;
 }
@@ -32,7 +54,7 @@ void fragment() {
 	// A second, coarser photographic mix. Rotate the normal back as
 	// well as the UVs. The non-integer ratio avoids a shared tile period.
 	mat2 rotation=mat2(vec2(0.8,0.6),vec2(-0.6,0.8));
-	vec2 uv_b=rotation*uv*0.58+vec2(0.371,0.618);
+	vec2 uv_b=rotation*uv*0.92+vec2(0.371,0.618);
 	float patch_noise=noise2(world_xz/7.5);
 	float phase=smoothstep(0.22,0.78,patch_noise);
 	vec4 coarse=texture(asphalt_pbr,uv_b);
@@ -62,16 +84,29 @@ void fragment() {
 	// gated by age/patches, warped by coarse variation and antialiased.
 	float seam_field=noise2(world_xz*0.48+0.12*(edge-0.5)+0.058*(noise2(world_xz*4.6)-0.5)+vec2(patch_noise*1.7,-patch_noise*1.3));
 	float seam_width=clamp(fwidth(seam_field)*0.45,0.003,0.014);
-	float fissure=1.0-smoothstep(0.004,0.004+seam_width,abs(seam_field-0.48));
-	fissure*=smoothstep(0.25,0.56,patch_noise)*smoothstep(0.38,0.64,noise2(world_xz*0.96+vec2(15.1,-8.2)))*(1.0-smoothstep(13.0,65.0,distance_m));
-	vec3 asphalt=grain*mix(1.0,height_mod,detail)*broad*vec3(0.94,0.98,1.04)*0.66;
+	float crack_age=smoothstep(0.25,0.56,patch_noise)*smoothstep(0.38,0.64,noise2(world_xz*0.96+vec2(15.1,-8.2)))*(1.0-smoothstep(13.0,65.0,distance_m));
+	float crack_distance=abs(seam_field-0.48);
+	float fissure=(1.0-smoothstep(0.004,0.004+seam_width,crack_distance))*crack_age;
+	// Eroded granular shoulders on either side of the narrow dark void.
+	float shoulder=max(0.0,1.0-smoothstep(0.010,0.034+seam_width,crack_distance)-fissure)*crack_age;
+	float fracture_branch=(1.0-smoothstep(0.002,0.005+seam_width,abs(edge-0.54)))*
+		(1.0-smoothstep(0.018,0.060,crack_distance))*crack_age*0.34;
+	fissure=max(fissure,fracture_branch);
+	vec3 asphalt=grain*mix(1.0,height_mod,detail)*broad*vec3(0.94,0.98,1.04)*0.74;
 	// Distinct close-range aggregate pebbles and an anti-aliased
 	// coarser grit layer. This is not a repeating tile or painted pattern.
 	float grit_fade=(1.0-smoothstep(0.10,0.48,length(fwidth(world_xz))))*(1.0-smoothstep(9.0,44.0,distance_m));
 	float grit=noise2(world_xz*13.0+vec2(5.2,-17.3));
 	float chips=noise2(world_xz*5.8+vec2(7.1,9.5));
-	float texture_relief=mix(1.0,mix(0.91,1.10,grit)*mix(0.95,1.04,chips),grit_fade);
-	ALBEDO=asphalt*texture_relief*mix(1.0,0.29,fissure);
+	float texture_relief=mix(1.0,mix(0.92,1.12,grit)*mix(0.96,1.06,chips),grit_fade);
+	float chip_fade=(1.0-smoothstep(0.020,0.065,length(fwidth(world_xz))))*(1.0-smoothstep(5.0,18.0,distance_m));
+	if (chip_fade>0.001) {
+		vec2 aggregate=mineral(world_xz*26.0);
+		float chip_mask=1.0-smoothstep(0.24,0.35,aggregate.x);
+		float chip_luma=mix(0.70,1.55,aggregate.y);
+		texture_relief*=mix(1.0,mix(0.92,chip_luma,chip_mask),chip_fade*0.86);
+	}
+	ALBEDO=asphalt*texture_relief*mix(1.0,1.27,shoulder*(0.42+0.58*grit))*mix(1.0,0.27,fissure);
 	// Tangent-space detail rides the real analytic terrain normal.
 	vec2 xy=(pbr_data.rg*2.0-1.0)*1.60*detail;
 	xy*=min(1.0,0.92/max(length(xy),0.001));

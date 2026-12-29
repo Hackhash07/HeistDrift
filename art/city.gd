@@ -20,6 +20,10 @@ const CYAN := "4ee7ff"
 const GOLD := "ffc582"
 const SIGNS := ["ARCADE", "BAY  09", "NOCTURNE", "MOTEL", "KAIRO", "UPLINK", "CENTRAL", "NORTH STAR"]
 const LIGHTS := ["ff568d","7effff","c398ff","ffd194"]
+# Shared shader mapping of the measured photographic sun centroid.
+const SUN_AZIMUTH := -1.10
+const SOURCE_SUN_ALT := 0.062893
+const SKY_ALTITUDE_POWER := 1.65
 
 var expanded := false
 var road_only := false
@@ -133,6 +137,8 @@ func build_open_road()->void:
 	var panorama:=ShaderMaterial.new()
 	panorama.shader=preload("res://art/daylight_sky.gdshader")
 	panorama.set_shader_parameter("panorama",load("res://assets/environment/citrus_orchard_road_puresky_2k.hdr"))
+	panorama.set_shader_parameter("cinematic_daylight",plain_asphalt)
+	panorama.set_shader_parameter("sun_azimuth",SUN_AZIMUTH)
 	sky.sky_material=panorama
 	sky.process_mode=Sky.PROCESS_MODE_QUALITY
 	sky.radiance_size=Sky.RADIANCE_SIZE_128
@@ -142,25 +148,27 @@ func build_open_road()->void:
 	env.ambient_light_energy=0.85
 	if plain_asphalt:
 		env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color=Color("c7d4e4")
-		env.ambient_light_energy=0.59
+		env.ambient_light_color=Color("c7d6e8")
+		env.ambient_light_energy=0.62
 	env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
 	env.fog_enabled=true
-	env.fog_density=0.002
-	env.fog_light_color=Color("a7afb7") if plain_asphalt else Color("d9b68c")
+	env.fog_density=0.0026 if plain_asphalt else 0.002
+	env.fog_light_color=Color("aeb4b9") if plain_asphalt else Color("d9b68c")
 	env.fog_sky_affect=0.0
 	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled=false
 	world.environment=env
 	add_child(world)
-	moon.light_color=Color("f4f7ff") if plain_asphalt else Color("ffdb9d")
-	moon.light_energy=1.06 if plain_asphalt else 1.35
+	moon.light_color=Color("ffe8ca") if plain_asphalt else Color("ffdb9d")
+	moon.light_energy=1.30 if plain_asphalt else 1.35
 	moon.rotation_degrees=Vector3(-33,-38,0)
 	moon.shadow_enabled=true
 	moon.directional_shadow_max_distance=90.0
 	moon.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(moon)
 	if plain_asphalt:
+		moon.basis=Basis.looking_at(-daylight_sun_direction(),Vector3.UP)
+		configure_daylight_quality(false)
 		road.shader=preload("res://art/plain_asphalt.gdshader")
 		road.set_shader_parameter("asphalt_color",load("res://assets/environment/plain_asphalt_diffuse_2k.jpg"))
 		road.set_shader_parameter("asphalt_pbr",load("res://assets/environment/plain_asphalt_pbr_2k.png"))
@@ -185,6 +193,47 @@ func build_open_road()->void:
 		open_road_scene=preload("res://art/open_road.gd").new()
 		open_road_scene.name="OpenRoad"
 		add_child(open_road_scene)
+
+
+static func daylight_sun_direction()->Vector3:
+	var elevation:=PI/2.0*pow(SOURCE_SUN_ALT/(PI/2.0),1.0/SKY_ALTITUDE_POWER)
+	return Vector3(sin(SUN_AZIMUTH)*cos(elevation),sin(elevation),cos(SUN_AZIMUTH)*cos(elevation))
+
+# Main's responsive layout calls this instead of overriding shadow settings.
+# Web GL and mobile always stay in a bounded compatibility lighting path.
+# On native Forward+, --cinematic opts into more expensive contact AO and
+# solar penumbrae; no unsupported screen-space effects on WebGL.
+func configure_daylight_quality(mobile:bool)->void:
+	if not plain_asphalt:return
+	var high:=not mobile and not OS.has_feature("web") and not OS.has_feature("mobile") and OS.get_cmdline_user_args().has("--cinematic") and RenderingServer.get_current_rendering_method()=="forward_plus"
+	moon.directional_shadow_max_distance=42.0 if mobile else (100.0 if high else 78.0)
+	moon.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL if mobile else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	moon.directional_shadow_split_1=0.30
+	moon.directional_shadow_blend_splits=not mobile
+	moon.shadow_bias=0.06
+	moon.shadow_normal_bias=0.65
+	moon.shadow_blur=1.45 if high else 1.15
+	moon.light_angular_distance=0.6 if high else 0.0
+	env.ssao_enabled=high
+	env.ssao_radius=0.85
+	env.ssao_intensity=1.2
+	env.ssao_power=1.35
+	env.ssao_detail=0.65
+	env.ssao_horizon=0.13
+	# Optional native dynamic, screen-space bounce and object reflections.
+	# Visible geometry only; static photographed IBL is the fallback.
+	# Rendering cost is deliberately opt-in on the 8GB Air.
+	env.ssil_enabled=high
+	env.ssil_radius=0.95
+	env.ssil_intensity=0.55
+	env.ssil_sharpness=0.90
+	env.ssil_normal_rejection=1.0
+	env.ssr_enabled=high
+	env.ssr_max_steps=24
+	env.ssr_fade_in=0.18
+	env.ssr_fade_out=1.8
+	env.ssr_depth_tolerance=0.16
+
 
 
 # Main calls this instead of moving the actual plain terrain. World-fixed

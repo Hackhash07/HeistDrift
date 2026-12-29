@@ -32,8 +32,14 @@ var rain := ColorRect.new()
 var dry_fx:Node3D
 var touch:Touch
 var portrait_camera_active:=false
+# Optional optical effect only on desktop, off by default in WebGL.
+# Clear centre/HUD and bounded 3-sample screen pass, no physics changes.
+var lens_effect:ColorRect
+var lens_requested:=OS.get_cmdline_user_args().has("--cinematic") and not OS.has_feature("web")
+
 var web_resize_left:=0.0
 const PLAIN_RENDER_RANGE:=340.0
+var initialize_supports:=false
 
 
 
@@ -94,6 +100,17 @@ func _ready() -> void:
 		rain.material = rain_mat
 	else:
 		rain.hide()
+	if plain_asphalt:
+		lens_effect=ColorRect.new()
+		lens_effect.name="CinematicLens"
+		lens_effect.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		lens_effect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var lens_material:=ShaderMaterial.new()
+		lens_material.shader=preload("res://art/cinematic_lens.gdshader")
+		lens_effect.material=lens_material
+		lens_effect.hide()
+		add_child(lens_effect)
+		lens_effect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(hud)
 	hud.follow_camera=camera
 	hud.drone_preview=not road_only and city.outside.drone_preview_enabled
@@ -111,12 +128,16 @@ func _ready() -> void:
 func reset(mission := false, damage_rule := true) -> void:
 	if not game.mission: hud.best_survival = maxf(hud.best_survival,game.elapsed)
 	marks.reset()
+	hud.reset_performance()
 	if dry_fx!=null: dry_fx.reset()
 	if touch!=null:touch.clear_holds()
 	portrait_camera_active=false
+	camera.reset_cinematic_motion()
+	if lens_effect!=null:lens_effect.hide()
 	game = Run.new(true, mission,hard_mode,expanded,true,damage_rule,road_only,plain_asphalt)
 	hud.game = game
 	ensure_police_pool()
+	initialize_supports=true
 	sync_world()
 	path_view.visible = hud.debug_on and game.stage == Run.HUNT
 	update_camera(1.0)
@@ -163,8 +184,7 @@ func apply_touch_layout()->void:
 	if view.x<1 or view.y<1:return
 	hud.mobile_mode=touch.touch_mode
 	if plain_asphalt:
-		city.moon.directional_shadow_max_distance=42.0 if hud.mobile_mode else 78.0
-		city.moon.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL if hud.mobile_mode else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		city.configure_daylight_quality(hud.mobile_mode)
 	hud.position=Vector2.ZERO
 	if hud.mobile_mode:
 		hud.scale=Vector2.ONE
@@ -197,6 +217,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			if expanded and not road_only:
 				city.outside.set_drone_preview(not city.outside.drone_preview_enabled)
 				hud.drone_preview=city.outside.drone_preview_enabled
+		KEY_F6:
+			lens_requested=not lens_requested
+			update_lens()
+		KEY_F7:
+			hud.perf_overlay=not hud.perf_overlay
+			hud.reset_performance()
 		KEY_F3:
 			hud.debug_on = not hud.debug_on
 			path_view.visible = hud.debug_on and game.stage == Run.HUNT
@@ -270,18 +296,25 @@ func sync_world() -> void:
 			var car = game.squad.cars[i+1]
 			var phase:=0.5+0.49*sin(game.elapsed*18.0+i*2.4) if plain_asphalt else (1.0-pulse if i==0 else pulse)
 			if plain_asphalt:
-				var far_away:bool=game.started and car.position.distance_squared_to(game.player.position)>(45.0*45.0 if hud.mobile_mode else 70.0*70.0)
+				# The full 156-car simulation is untouched. Do not draw all
+				# detailed meshes on the ready screen; initialize wheel
+				# supports once, then use hysteretic distance-based detail.
+				var cutoff:=45.0 if hud.mobile_mode else 70.0
+				var threshold:=cutoff-5.0 if node.distant.visible else cutoff+5.0
+				var far_away:bool=car.position.distance_squared_to(game.player.position)>threshold*threshold
+				if initialize_supports and far_away:node.sync_ground_pose(car)
 				node.sync_patrol(car,phase,far_away)
 			else:node.sync(car,phase)
 			pose = Vector4(car.position.x,car.position.y,car.forward().x,car.forward().y)
 			if game.stage!=Run.HUNT or (plain_asphalt and car.position.distance_squared_to(game.player.position)>55.0*55.0):
 				node.blue.light_energy = 0.0
 				node.red.light_energy = 0.0
-		elif plain_asphalt and not game.started:
+		elif plain_asphalt and initialize_supports:
 			# Establish every support pose on reset. Hidden units still
 			# simulate but only rebuild a visual pose on re-entry.
 			node.sync_ground_pose(game.squad.cars[i+1])
 		if i<3 and not game.metro and not road_only: city.road.set_shader_parameter("patrol_%d" % (i+1),pose)
+	initialize_supports=false
 	if not road_only:
 		for car in [game.player, game.police]:
 			var param := "runner" if car == game.player else "patrol"
@@ -322,6 +355,21 @@ func _process(dt: float) -> void:
 	sound.sync(game,dt)
 	city.update_atmosphere(game.player.position,dt)
 	update_camera(1.0 - exp(-dt * 8.5))
+	update_lens()
+
+
+func update_lens()->void:
+	if lens_effect==null:return
+	var car:=game.player
+	var speed:=car.velocity.length()
+	var enabled:=lens_requested and not hud.mobile_mode and game.started and not game.finished() and not hud.overview and not Input.is_key_pressed(KEY_SHIFT) and not Input.is_physical_key_pressed(KEY_Q) and not Input.is_physical_key_pressed(KEY_E) and speed>18.0
+	lens_effect.visible=enabled
+	if enabled:
+		lens_effect.material.set_shader_parameter("pace",smoothstep(18.0,37.0,speed))
+		var ahead:=Vector2.from_angle(camera.heading)
+		var distance:=camera.unproject_position(camera.ground_point(car.position+ahead*320.0)).y
+		var horizon:=clampf(distance/maxf(1.0,get_viewport().get_visible_rect().size.y),0.05,0.58)
+		lens_effect.material.set_shader_parameter("focus_y",horizon)
 
 
 func update_camera(blend: float) -> void:
@@ -356,13 +404,14 @@ func portrait_follow(blend:float)->void:
 		camera.heading=direction.angle()
 		portrait_camera_active=true
 	elif not game.finished():camera.heading=lerp_angle(camera.heading,direction.angle(),blend)
+	camera.update_cinematic_motion(car,blend,game.started and not game.finished())
 	var ahead:=Vector2.from_angle(camera.heading)
 	var axis:=Vector3(ahead.x,0.0,ahead.y)
 	var anchor:=camera.ground_point(car.position)
 	var short_screen:=1.0-smoothstep(1.78,2.0,get_viewport().get_visible_rect().size.aspect() ** -1.0)
 	camera.fov=49.0+pace*4.0+short_screen*lerpf(7.0,2.0,pace)
 	camera.arm=5.20+pace*0.48
-	camera.position=anchor-axis*camera.arm+Vector3.UP*(3.65+pace*0.28)
+	camera.position=anchor-axis*camera.arm+Vector3.UP*(3.65+pace*0.28+camera.camera_heave*0.35+camera.camera_recoil*0.20)
 	var view:=get_viewport().get_visible_rect().size
 	var compact_height:=clampf(2.16-view.y/maxf(1.0,view.x),0.0,0.45)
 	var look_ahead:=maxf(0.45,1.75+pace*1.12-compact_height*7.1)

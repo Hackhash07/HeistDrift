@@ -6,6 +6,8 @@ The website now opens straight into the original solo open-asphalt pursuit again
 
 The fleet includes 36 core police, 84 inbound units and 36 flank units. See [current measurements and limitations](OPEN-ASPHALT-HANDOFF.md).
 
+Graphics update: solar-aligned golden daylight, graded photographic sky, realistic PBR car materials, close-detail/distant police meshes, textured asphalt grit and contact shadows, layered smoke/dust, and suspension-responsive chase camera. F6 optionally enables restrained speed blur and distant heat shimmer on desktop; disabled by default in WebGL and always disabled for mobile. Native-only screen-space bounce/reflections/AO require Forward+ and the opt-in --cinematic flag.
+
 Desktop keyboard: W/S or up/down drive/brake; A/D or left/right steer; Space drift; Shift rear camera; Q/E side view; R restart; M mute; Tab radar. Phone: point-and-hold GO, brake, steer, drift and rear; simultaneous independent touches; restart and sound controls. Portrait HUD and rear camera have separate layout.
 
 ## Hosting and limitations

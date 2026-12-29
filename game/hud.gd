@@ -26,12 +26,53 @@ var overview := false
 var frame_ms := 0.0
 var samples := 0
 var sample_start := Time.get_ticks_usec()
+# Optional rolling wall-clock frame intervals. The HUD's ordinary FPS
+# is only a 250ms average; F7 shows recent tail latency and sample count.
+var perf_overlay:=false
+var perf_frames:=PackedFloat64Array()
+var perf_cursor:=0
+var perf_previous:=Time.get_ticks_usec()
+var perf_refresh:=0
+var perf_median:=0.0
+var perf_p95:=0.0
+var perf_slow:=0
+
+func reset_performance()->void:
+	perf_frames.clear()
+	perf_cursor=0
+	perf_previous=Time.get_ticks_usec()
+	perf_refresh=0
+	perf_median=0.0
+	perf_p95=0.0
+	perf_slow=0
+
+func record_frame_interval(ms:float)->void:
+	# Keep actual wall time, including stalls; bounded six hundred-frame
+	# ring and one sort every 30 samples. No test claims about GPU timing.
+	if ms<=0.0:return
+	if perf_frames.size()<600:perf_frames.append(ms)
+	else:
+		perf_frames[perf_cursor]=ms
+		perf_cursor=(perf_cursor+1)%600
+	perf_refresh+=1
+	if perf_refresh>=30 or perf_frames.size()==1:
+		if perf_refresh>=30:perf_refresh=0
+		var sorted:=perf_frames.duplicate()
+		sorted.sort()
+		perf_median=sorted[(sorted.size()-1)>>1]
+		perf_p95=sorted[ceili(sorted.size()*0.95)-1]
+		perf_slow=0
+		for interval in sorted:
+			if interval>33.333:perf_slow+=1
+
 
 
 
 func _process(_dt: float) -> void:
 	samples += 1
 	var now := Time.get_ticks_usec()
+	if perf_overlay and game!=null and game.started and not game.finished():record_frame_interval((now-perf_previous)/1000.0)
+	perf_previous=now
 	var elapsed := now - sample_start
 	if elapsed >= 250000:
 		frame_ms = elapsed / (1000.0 * samples)
@@ -150,6 +191,11 @@ func _draw() -> void:
 		panel(42,199,387,105,CYAN)
 		label(65,239,"A* PRIMARY  /  %02d POINTS" % (game.driver.path.size() if game.stage==Run.HUNT else 0),20,CYAN)
 		label(65,278,"SIGHT    /    %s" % ("OFF" if game.stage!=Run.HUNT else ("LOST" if p.unseen_time>0 else "LOCKED")),20,GOLD)
+	if perf_overlay:
+		panel(42,322,387,97,CYAN)
+		label(64,349,"FRAME INTERVALS · %d SAMPLES" % perf_frames.size(),17,CYAN)
+		label(64,376,"MED %.1f ms  /  P95 %.1f ms" % [perf_median,perf_p95],20,ICE)
+		label(64,402,">33ms %d · F7 HIDE" % perf_slow,18,MUTED)
 	var speed := roundi(game.player.velocity.length()*3.6)
 	panel(42,916,259,122,CYAN if game.player.impact<0.15 else RED)
 	if game.player.sport and not game.finished():
@@ -186,7 +232,7 @@ func _draw() -> void:
 	elif not game.started:
 		panel(398,927,1124,109,CYAN)
 		label(398,971,"W Drive    S Brake/reverse    A D Steer    SPACE Drift    SHIFT Rear    Q/E Sides",22,ICE,HORIZONTAL_ALIGNMENT_CENTER,1124)
-		label(398,1013,("TAB Map   F3 Debug   R Restart   M Sound" if game.road_only else "TAB Map   F3 Debug   4 Skyline   R Restart   M Sound"),20,MUTED,HORIZONTAL_ALIGNMENT_CENTER,1124)
+		label(398,1013,("TAB Map   F3 Debug   F6 Lens   F7 Frame Times   R Restart   M Sound" if game.road_only else "TAB Map   F3 Debug   4 Skyline   R Restart   M Sound"),20,MUTED,HORIZONTAL_ALIGNMENT_CENTER,1124)
 	elif game.stage == Run.HUNT:
 		panel(745,980,430,53,tint)
 		if game.damage_capture:

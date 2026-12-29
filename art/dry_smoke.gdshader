@@ -19,10 +19,17 @@ void fragment() {
 	local=mat2(vec2(cos(angle),sin(angle)),vec2(-sin(angle),cos(angle)))*local+vec2(0.5);
 	vec2 edge=min(local,1.0-local);
 	float inside=smoothstep(0.0,0.045,min(edge.x,edge.y));
-	float variant=floor(puff_data.z*3.0+0.5);
+	float code=floor(puff_data.z*7.0+0.5);
+	float dust=step(4.0,code);
+	float variant=mod(code,4.0);
 	vec2 tile=vec2(mod(variant,2.0),floor(variant/2.0));
 	vec2 atlas_uv=(tile+clamp(local,vec2(0.015),vec2(0.985)))*0.5;
 	float density=texture(puff_atlas,atlas_uv).a*inside;
+	// An offset softly layered density breaks the single smooth sphere.
+	// The inner cloud remains coherent rather than looking like stacked cards.
+	vec2 fold_local=clamp(local+vec2(0.095,-0.065)*(0.4+puff_data.y),vec2(0.015),vec2(0.985));
+	float fold=texture(puff_atlas,(tile+fold_local)*0.5).a*inside;
+	density=mix(density,max(density*0.74,fold),0.24+0.24*puff_data.y);
 	// Soft particle intersection with real depth; smoke does not draw a
 	// hard card edge through the tire, road or car body (reverse-Z depth).
 	float raw=texture(scene_depth,SCREEN_UV).r;
@@ -35,8 +42,11 @@ void fragment() {
 	float opaque_depth=-scene_view.z/max(0.00001,scene_view.w);
 	float own_depth=-VERTEX.z;
 	float soft=smoothstep(0.0,0.24,opaque_depth-own_depth);
-	vec3 fresh=vec3(0.62,0.65,0.67);
-	vec3 diffused=vec3(0.81,0.83,0.84);
-	ALBEDO=mix(fresh,diffused,puff_data.y*0.65)*mix(0.90,1.0,density);
+	vec3 fresh=mix(vec3(0.53,0.56,0.58),vec3(0.40,0.37,0.32),dust);
+	vec3 diffused=mix(vec3(0.74,0.76,0.77),vec3(0.58,0.55,0.49),dust);
+	// Gentle forward-facing volume shading suppresses the white card
+	// look while keeping rubber vapor cooler than road dust.
+	float volume_light=mix(0.79,1.04,clamp(UV.y*0.42+density*0.50,0.0,1.0));
+	ALBEDO=mix(fresh,diffused,puff_data.y*0.72)*volume_light;
 	ALPHA=density*puff_data.x*soft;
 }

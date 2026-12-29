@@ -129,11 +129,9 @@ var peak_pending:=0
 var last_prefetch_ms:=0.0
 
 func _ready()->void:
-	var chip_material:=StandardMaterial3D.new()
-	chip_material.albedo_color=Color.WHITE
-	chip_material.vertex_color_use_as_albedo=true
-	chip_material.roughness=0.94
-	chip_material.metallic=0.0
+	var chip_material:=ShaderMaterial.new()
+	chip_material.shader=preload("res://art/asphalt_chip.gdshader")
+	chip_material.set_shader_parameter("asphalt_color",preload("res://assets/environment/plain_asphalt_diffuse_2k.jpg"))
 	for i in 2:chip_meshes.append(make_chip(i,chip_material))
 	near_template=make_cell_template(NEAR_STEP)
 	outer_template=make_cell_template(OUTER_STEP)
@@ -313,7 +311,9 @@ func build_cell(key:Vector2i,detail:bool,shown:=true)->Dictionary:
 		var inst:=MultiMeshInstance3D.new()
 		inst.name="RoadDebris_%d"%variant
 		inst.multimesh=mm
-		inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Only near-detail cells contribute actual shadow geometry.
+		# The same immutable instances use the textured AO at all distances.
+		inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if detail else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		inst.visibility_range_end=115.0
 		group.add_child(inst)
 	return {"node":group,"ground":ground,"step":step,"detail":detail,"triangles":int(template.indices.size()/3.0),"debris":debris_records}
@@ -361,8 +361,8 @@ func scatter_debris(key:Vector2i,detail:bool)->Array[Dictionary]:
 		# Slightly sink the angular bottom into the road; nothing floats,
 		# and these small visual chips don't affect arcade collision.
 		var pose:=Transform3D(basis,Vector3(point.x,Profile.height(world)-0.006,point.y))
-		var tint:=rng.randf_range(0.024,0.135)
-		var color:=Color(tint,tint*rng.randf_range(0.93,1.04),tint*rng.randf_range(0.88,1.03),1.0)
+		var tint:=rng.randf_range(0.033,0.19)
+		var color:=Color(tint,tint*rng.randf_range(0.94,1.06),tint*rng.randf_range(0.92,1.08),1.0)
 		items.append({"world":world,"pose":pose,"extent":extent,"height":height,"color":color,"variant":i%2})
 	return items
 
@@ -373,9 +373,9 @@ func make_chip(variant:int,mat:Material)->ArrayMesh:
 	var count:=6
 	for i in count:
 		var angle:=TAU*float(i)/count
-		var radius:=0.42+0.06*sin(float(i)*2.1+variant*1.3)
+		var radius:=0.42+0.09*sin(float(i)*2.1+variant*1.3)
 		ring.append(Vector3(cos(angle)*radius,0,sin(angle)*radius))
-		upper.append(Vector3(cos(angle)*radius*0.79,0.45+0.32*sin(float(i)*1.5+variant),sin(angle)*radius*0.82))
+		upper.append(Vector3(cos(angle)*radius*0.79,0.49+0.30*sin(float(i)*1.5+variant),sin(angle)*radius*0.82))
 	var apex:=Vector3(0.06 if variant==0 else -0.13,0.95,-0.09)
 	var surface:=SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)

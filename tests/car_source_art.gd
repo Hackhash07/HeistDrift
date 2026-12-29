@@ -47,15 +47,15 @@ func run()->void:
 	print("Source model mesh instances ",meshes.size()," original GLB ",FileAccess.get_sha256("res://assets/coupe.glb"))
 	check(FileAccess.get_sha256("res://assets/coupe.glb")=="55158d0598dfdf51874f747eca89f13ffa6e86438c4fb0d066d819adfef11841","original source-adapted GLB unchanged")
 	check(meshes.size()==26 and player.source_model!=null and player.wheels.size()==4,"all 26 genuine source meshes and four independent wheels")
-	check(player.chassis.get_child_count()==3 and not player.cargo.visible,"source exterior without custom wing/skirts/strip or live cargo")
+	check(player.chassis.get_child_count()==4 and player.cockpit!=null and player.cockpit.get_parent()==player.chassis and not player.cargo.visible,"source exterior unchanged apart from enclosed original cockpit; no custom wing/skirts/strip or live cargo")
 	var paint:ShaderMaterial=player.finishes.carbodymat
 	var red:Color=paint.get_shader_parameter("lacquer")
 	check(red.is_equal_approx(Color("e51b29")) and paint.get_shader_parameter("color_presence")>0.0,"actual source carbody material red with restrained visibility boost")
 	var black:Color=scene.police.body_finish.get_shader_parameter("lacquer")
-	var white_panels:=false
-	for part in scene.police.chassis.find_children("*","MultiMeshInstance3D",true,false):
-		var mat:Material=part.multimesh.mesh.material
-		if mat is StandardMaterial3D and mat.albedo_color.is_equal_approx(Color("f2f2ef")):white_panels=true
+	# White panels now follow actual curved geometry via a body-local
+	# livery mask rather than separate flat white slabs.
+	var white_panels:bool=scene.police.body_finish.get_shader_parameter("patrol_livery")==true and scene.police.body_finish.shader.code.contains("ALBEDO=mix(ALBEDO,vec3(0.78,0.79,0.80)")
+
 	check(black.is_equal_approx(Color("08090b")) and white_panels and scene.police.red!=null and scene.police.blue!=null,"black-and-white real scene police livery preserves lights")
 	var all_black:=true
 	for node in scene.backup:

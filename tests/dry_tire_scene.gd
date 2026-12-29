@@ -18,7 +18,12 @@ func run()->void:
 	check(fx!=null and fx.get_parent()==scene and g.player.arcade_dry_fx and not g.player.realistic_dry,"actual playable scene uses restored arcade model and world-space effects")
 	check(scene.city.open_road_scene==null and scene.city.road.shader.resource_path.ends_with("plain_asphalt.gdshader") and scene.city.road.get_shader_parameter("asphalt_pbr") is Texture2D,"actual unmarked full PBR road, no shoulders")
 	check(scene.player.source_model!=null and scene.player.wheels.size()==4 and scene.player.finishes["tiremat"] is ShaderMaterial,"actual original four tire meshes use dry rubber material")
-	check(scene.city.moon.light_color.b>=scene.city.moon.light_color.r and scene.city.env.ambient_light_color.b>=scene.city.env.ambient_light_color.r,"neutral road illumination separate from orange sky")
+	# A warm solar key is now physically aligned with the photo; the cool
+	# ambient fill balances it. Bound combined blue/red rather than requiring
+	# the sun itself to be bluer than red, which rejects golden daylight.
+	var key:=scene.city.moon.light_color*scene.city.moon.light_energy
+	var fill:=scene.city.env.ambient_light_color*scene.city.env.ambient_light_energy
+	check((key.b+fill.b)/(key.r+fill.r)>0.83 and scene.city.env.ambient_light_color.b>=scene.city.env.ambient_light_color.r,"warm key with neutral/cool fill rather than orange-tinted road")
 	g.squad.active.fill(false);g.squad.pressure_director=false;g.squad.opposing_waves=false
 	# Ordinary driving through the actual main simulation path, no synthetic
 	# effect intensity injection. No police in this isolated tire fixture.

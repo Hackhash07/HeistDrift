@@ -13,7 +13,7 @@ done
 tail -1 "$D/open_road.out"
 "$G" --headless --path . --log-file "$D/plain_asphalt.log" --script res://tests/plain_asphalt.gd > "$D/plain_asphalt.out" || { tail -14 "$D/plain_asphalt.out"; exit 1; }
 tail -1 "$D/plain_asphalt.out"
-for t in rolling_dynamics approach coverage dry_tire_physics plain_asphalt_pbr dry_tire_effects dry_tire_scene plain_front_waves manual_steering plain_large_fleet chase_touch road_profile road_surface road_contact; do
+for t in rolling_dynamics approach coverage dry_tire_physics plain_asphalt_pbr dry_tire_effects dry_tire_scene plain_front_waves manual_steering plain_large_fleet chase_touch road_profile road_surface road_contact cinematic_daylight cinematic_camera surface_fx_realism vehicle_realism; do
  "$G" --headless --path . --log-file "$D/$t.log" --script "res://tests/$t.gd" > "$D/$t.out" || { tail -14 "$D/$t.out"; exit 1; }
  tail -1 "$D/$t.out"
 done

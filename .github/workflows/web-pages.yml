@@ -1,0 +1,94 @@
+name: Build and deploy browser game
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: heist-drift-pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Configure Pages
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - name: Obtain user-approved official Godot 4.8 files
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base='https://github.com/godotengine/godot/releases/download/4.8-stable'
+          curl --fail --location --retry 3 --silent --show-error "$base/Godot_v4.8-stable_linux.x86_64.zip" -o godot.zip
+          printf '%s  %s\n' 'df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893' godot.zip | sha256sum -c -
+          unzip -q godot.zip
+          chmod +x Godot_v4.8-stable_linux.x86_64
+          curl --fail --location --retry 3 --silent --show-error "$base/Godot_v4.8-stable_export_templates.tpz" -o templates.tpz
+          printf '%s  %s\n' 'b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78' templates.tpz | sha256sum -c -
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.8.stable"
+          unzip -j -q templates.tpz 'templates/web*.zip' 'templates/version.txt' -d "$HOME/.local/share/godot/export_templates/4.8.stable"
+          ls -lh "$HOME/.local/share/godot/export_templates/4.8.stable"
+          rm godot.zip templates.tpz
+      - name: Compile isolated WebGL-compatible game
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="$RUNNER_TEMP/web-project"
+          SITE="$RUNNER_TEMP/site"
+          mkdir -p "$PROJECT" "$SITE"
+          git archive HEAD | tar -x -C "$PROJECT"
+          # Only the temporary browser copy uses Compatibility/WebGL.
+          # The native Forward+ project on the Mac is not modified.
+          python3 - "$PROJECT/project.godot" <<'PY'
+          from pathlib import Path
+          import sys
+          p = Path(sys.argv[1])
+          s = p.read_text().replace('"Forward Plus"', '"GL Compatibility"')
+          s = s.replace('[rendering]\n', '[rendering]\n\nrenderer/rendering_method="gl_compatibility"\nrenderer/rendering_method.web="gl_compatibility"\n')
+          p.write_text(s)
+          PY
+          GODOT="$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64"
+          "$GODOT" --version
+          "$GODOT" --headless --path "$PROJECT" --editor --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/import.log"; then exit 1; fi
+          "$GODOT" --headless --path "$PROJECT" --export-release Web "$SITE/index.html" 2>&1 | tee "$RUNNER_TEMP/export.log"
+          if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/export.log"; then exit 1; fi
+          test -s "$SITE/index.html"
+          test -s "$SITE/index.wasm"
+          test -s "$SITE/index.pck"
+          touch "$SITE/.nojekyll"
+          mkdir -p "$SITE/credits"
+          (cd "$PROJECT" && find assets -type f \( -name '*.md' -o -name '*.txt' \) -exec cp --parents '{}' "$SITE/credits/" \;)
+          cp "$PROJECT/WEB-BUILD.md" "$SITE/credits/WEB-BUILD.md"
+          python3 - "$SITE" <<'PY'
+          import html, sys
+          from pathlib import Path
+          site = Path(sys.argv[1])
+          files = sorted(p for p in (site/'credits').rglob('*') if p.is_file())
+          (site/'credits.html').write_text('<!doctype html><meta charset="utf-8"><title>Heist Drift credits</title><style>body{font:18px system-ui;max-width:900px;margin:40px auto;padding:20px;background:#181b20;color:#eee}a{color:#91d4ff}</style><h1>Heist Drift asset credits</h1><p><a href="./">Play game</a> · <a href="https://github.com/Hackhash07/HeistDrift">Public source</a></p><ul>'+''.join('<li><a href="'+html.escape(str(p.relative_to(site)))+'">'+html.escape(p.name)+'</a></li>' for p in files)+'</ul>')
+          index = site/'index.html'
+          text = index.read_text()
+          link = '<a href="credits.html" target="_blank" rel="noopener" style="position:fixed;right:12px;bottom:8px;font:12px system-ui;color:#eee;background:#17191caa;padding:4px 8px;z-index:10">Asset credits</a>'
+          index.write_text(text.replace('</body>', link+'\n</body>'))
+          PY
+          ls -lh "$SITE"
+      - name: Upload playable build
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        with:
+          path: ${{ runner.temp }}/site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy game
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

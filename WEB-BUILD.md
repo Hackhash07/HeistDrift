@@ -2,7 +2,7 @@
 
 [Play in your browser](https://hackhash07.github.io/HeistDrift/) · [Public source](https://github.com/Hackhash07/HeistDrift).
 
-The website now opens straight into the original solo open-asphalt pursuit again. No room creation, weapons, loot, multiplayer arena or police/thief selection. Match survival is measured until real police collision damage reaches 100%; restart to try again. Same red LaFerrari asset, dry PBR road, golden sky, realistic-looking tire effects and exact restored arcade driving.
+The website now opens straight into the original solo open-asphalt pursuit again. No room creation, weapons, loot, multiplayer arena or police/thief selection. Match survival is measured until real police collision damage reaches 100%; restart to try again. Same red LaFerrari asset, golden sky, exact restored arcade driving and 36-car fleet. The dry PBR asphalt now has actual rolling 3D geometry, weathered surface finish, world-anchored small debris, and grade-aligned tires, camera, smoke and skid marks. No blocking debris or barriers; the horizontal simulation remains arcade.
 
 The full fleet is 36 mobile police; no parked obstacles. Eleven early front/flank approaches are staged before the run, later distant dispatches maintain pressure. HUD and radar report physical active/near/oncoming units rather than fabricated counts. See DOT-PURSUIT-INTENSITY-HANDOFF.md for measured rules and limits.
 

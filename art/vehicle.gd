@@ -2,6 +2,7 @@ extends Node3D
 
 const Boxes = preload("res://art/boxes.gd")
 const Car = preload("res://game/car.gd")
+const RoadProfile=preload("res://game/road_profile.gd")
 const PAINT = preload("res://art/coachwork.gdshader")
 const DARK := "0c1220"
 const ORANGE := "ff8929"
@@ -15,6 +16,13 @@ var blue: OmniLight3D
 var red: OmniLight3D
 var previous := Vector2.ZERO
 var body_finish: ShaderMaterial
+# Optional visual contact only; the authoritative car remains 2D.
+var terrain_contact:=false
+var wheel_anchors:Array[Vector2]=[]
+var wheel_contact_points:Array[Vector3]=[]
+var wheel_contact_normals:Array[Vector3]=[]
+var wheel_contact_support:Array[float]=[]
+var chassis_grade:=Vector2.ZERO
 
 
 # Each station defines longitudinal location, body half-width and shoulder height.
@@ -224,36 +232,107 @@ func beacon(z: float, tint: String) -> OmniLight3D:
 	return lamp
 
 
+# Tangent frame in vehicle-local coordinates: X is forward, Z is lateral.
+# The normalized surface normal is orthogonal to the sampled grade.
+static func ground_basis(grade:Vector2)->Basis:
+	var x:=Vector3(1.0,grade.x,0.0).normalized()
+	var up:=Vector3(-grade.x,1.0,-grade.y).normalized()
+	var z:=x.cross(up).normalized()
+	return Basis(x,up,z)
+
+func ensure_wheel_anchors()->void:
+	if wheel_anchors.size()==wheels.size():return
+	wheel_anchors.clear()
+	for wheel in wheels:wheel_anchors.append(Vector2(wheel.position.x,wheel.position.z))
+
+# This projection uses the actual immutable wheel footprint, not center
+# clearance or a single shared wheel height. The body follows a four-point
+# support plane while individual suspension/wheel heights follow the exact
+# analytic surface. No position/heading/velocity of Car is modified.
+func sync_ground_pose(car:Car, animate_wheels:bool=false)->void:
+	ensure_wheel_anchors()
+	var travel:=(car.position-previous).dot(car.forward())
+	previous=car.position
+	var center_h:=RoadProfile.height(car.position) if terrain_contact else 0.0
+	position=Vector3(car.position.x,center_h,car.position.y)
+	rotation=Vector3(0.0,-car.heading,0.0)
+	var dyn_pitch:=car.body_pitch if car.sport else clampf(car.load_shift.x*0.002,-0.04,0.04)
+	var dyn_roll:=car.body_roll if car.sport else -car.load_shift.y*0.0024
+	var contacts:Array[Vector2]=[]
+	var heights:Array[float]=[]
+	var front_h:=0.0
+	var rear_h:=0.0
+	var front_x:=0.0
+	var rear_x:=0.0
+	var front_n:=0
+	var rear_n:=0
+	var plus_h:=0.0
+	var minus_h:=0.0
+	var plus_z:=0.0
+	var minus_z:=0.0
+	var plus_n:=0
+	var minus_n:=0
+	for anchor in wheel_anchors:
+		var contact:=car.position+anchor.rotated(car.heading)
+		var h:=RoadProfile.height(contact) if terrain_contact else 0.0
+		contacts.append(contact);heights.append(h)
+		if anchor.x>0.0:front_h+=h;front_x+=anchor.x;front_n+=1
+		else:rear_h+=h;rear_x+=anchor.x;rear_n+=1
+		if anchor.y>0.0:plus_h+=h;plus_z+=anchor.y;plus_n+=1
+		else:minus_h+=h;minus_z+=anchor.y;minus_n+=1
+	chassis_grade=Vector2.ZERO
+	var plane_y:=center_h
+	if terrain_contact and not wheel_anchors.is_empty():
+		if front_n>0 and rear_n>0:
+			chassis_grade.x=(front_h/front_n-rear_h/rear_n)/maxf(0.1,front_x/front_n-rear_x/rear_n)
+		if plus_n>0 and minus_n>0:
+			chassis_grade.y=(plus_h/plus_n-minus_h/minus_n)/maxf(0.1,plus_z/plus_n-minus_z/minus_n)
+		plane_y=0.0
+		for i in wheel_anchors.size():plane_y+=heights[i]-chassis_grade.dot(wheel_anchors[i])
+		plane_y/=float(wheel_anchors.size())
+	chassis.position.y=car.compression+plane_y-center_h
+	if terrain_contact:
+		chassis.basis=ground_basis(chassis_grade)*Basis.from_euler(Vector3(dyn_roll,0.0,dyn_pitch))
+	else:
+		chassis.rotation=Vector3(dyn_roll,0.0,dyn_pitch)
+	stops.visible=car.braking
+	# Ackermann steering and camber. Wheel centers are raised along their
+	# own terrain normal by the same support-radius model as flat asphalt.
+	var speed:=car.velocity.length()
+	var steer:=car.steer_angle if car.realistic_dry else car.steering*lerpf(0.51,0.23,smoothstep(3.0,car.speed_limit()-1.0,speed))
+	var base:=2.86 if blue!=null else 2.66
+	var load_y:=clampf(car.load_shift.y/32.0,-1.0,1.0)
+	wheel_contact_points.clear();wheel_contact_normals.clear();wheel_contact_support.clear()
+	for i in wheels.size():
+		var wheel:=wheels[i]
+		var anchor:=wheel_anchors[i]
+		var radius:=0.394 if blue!=null else 0.370
+		var front:=anchor.x>0.0
+		if animate_wheels and absf(travel)<2.0:
+			var spin:=car.wheel_spin_ratio if (car.realistic_dry or car.arcade_dry_fx) and not front else 1.0
+			wheel.get_child(0).rotation.z-=travel/radius*spin
+		var side:=signf(anchor.y)
+		var yaw:=atan2(base*tan(steer),base-anchor.y*tan(steer)) if front else 0.0
+		var camber:=-side*0.016+load_y*0.021+sin(yaw)*0.085
+		var support:=radius*cos(camber)+0.145*absf(sin(camber))
+		var local_grade:=RoadProfile.gradient(contacts[i]).rotated(-car.heading) if terrain_contact else Vector2.ZERO
+		var normal:=Vector3(-local_grade.x,1.0,-local_grade.y).normalized()
+		var at:=Vector3(anchor.x,heights[i]-center_h,anchor.y)
+		wheel.position=at+normal*support
+		if terrain_contact:
+			wheel.basis=ground_basis(local_grade)*Basis.from_euler(Vector3(camber,-yaw,0.0))
+		else:
+			wheel.rotation=Vector3(camber,-yaw,0.0)
+		wheel_contact_points.append(Vector3(contacts[i].x,heights[i],contacts[i].y))
+		wheel_contact_normals.append(RoadProfile.surface_normal(contacts[i]) if terrain_contact else Vector3.UP)
+		wheel_contact_support.append(support)
+
 func sync(car: Car, pulse: float) -> void:
-	var travel := (car.position-previous).dot(car.forward())
-	previous = car.position
-	position = Vector3(car.position.x,0,car.position.y)
-	rotation.y = -car.heading
-	chassis.position.y = car.compression
+	sync_ground_pose(car,true)
 	if body_finish!=null:
 		body_finish.set_shader_parameter("damage",car.damage)
 		body_finish.set_shader_parameter("origin_xz",car.position)
 		body_finish.set_shader_parameter("facing",car.forward())
-	chassis.rotation.z = car.body_pitch if car.sport else clampf(car.load_shift.x*0.002,-0.04,0.04)
-	chassis.rotation.x = car.body_roll if car.sport else -car.load_shift.y*0.0024
-	stops.visible = car.braking
-	# Ackermann steering on the front axle. Caster leans the wheels into
-	# the bend while the loaded outside tire gains a little negative camber.
-	var speed := car.velocity.length()
-	var steer := car.steer_angle if car.realistic_dry else car.steering*lerpf(0.51,0.23,smoothstep(3.0,car.speed_limit()-1.0,speed))
-	var base := 2.86 if blue != null else 2.66
-	var load_y := clampf(car.load_shift.y/32.0,-1.0,1.0)
-	for wheel in wheels:
-		var radius := 0.394 if blue != null else 0.370
-		var front := wheel.position.x>0.0
-		if absf(travel)<2.0:
-			var spin:=car.wheel_spin_ratio if (car.realistic_dry or car.arcade_dry_fx) and not front else 1.0
-			wheel.get_child(0).rotation.z -= travel/radius*spin
-		var side := signf(wheel.position.z)
-		var yaw := atan2(base*tan(steer),base-wheel.position.z*tan(steer)) if front else 0.0
-		var camber := -side*0.016+load_y*0.021+sin(yaw)*0.085
-		wheel.rotation = Vector3(camber,-yaw,0.0)
-		wheel.position.y = radius*cos(camber)+0.145*absf(sin(camber))
-	if blue != null:
-		blue.light_energy = (1.0-pulse)*1.6
-		red.light_energy = pulse*1.6
+	if blue!=null:
+		blue.light_energy=(1.0-pulse)*1.6
+		red.light_energy=pulse*1.6

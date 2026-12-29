@@ -2,6 +2,7 @@ extends Node3D
 # World-space, bounded dry-tire contact visual effects. Neither collision
 # surface nor car dynamics are changed. One call per physics tick.
 const Car=preload("res://game/car.gd")
+const RoadProfile=preload("res://game/road_profile.gd")
 const SMOKE_SHADER=preload("res://art/dry_smoke.gdshader")
 const MARK_SHADER=preload("res://art/dry_rubber_mark.gdshader")
 const SMOKE_CAP:=128
@@ -30,6 +31,7 @@ class Chip:
 	var radius:=0.017
 	var spin:=0.0
 
+var terrain_contact:=false
 var smoke:Array[Puff]=[]
 var debris:Array[Chip]=[]
 var marks:MultiMeshInstance3D
@@ -62,7 +64,7 @@ func _ready()->void:
 	var chip_mesh:=BoxMesh.new()
 	chip_mesh.size=Vector3.ONE
 	var chip_mat:=StandardMaterial3D.new()
-	chip_mat.albedo_color=Color(0.12,0.105,0.085)
+	chip_mat.albedo_color=Color(0.20,0.18,0.15)
 	chip_mat.roughness=0.95
 	chip_mesh.material=chip_mat
 	debris_node=pool(chip_mesh,DEBRIS_CAP,false,"TinyRubberDebris")
@@ -201,6 +203,9 @@ func tick_sample(position:Vector2,heading:float,velocity:Vector2,energy:float,dt
 	last_contacts=rear
 	update_instances()
 
+func surface_height(at:Vector2)->float:
+	return RoadProfile.height(at) if terrain_contact else 0.0
+
 func spawn_puff(at:Vector2,heading:float,velocity:Vector2,heat:float,side:int)->void:
 	if smoke.size()>=SMOKE_CAP:smoke.pop_front()
 	var p:=Puff.new()
@@ -208,7 +213,7 @@ func spawn_puff(at:Vector2,heading:float,velocity:Vector2,heat:float,side:int)->
 	var lateral:=forward.orthogonal()*(-1.0 if side==0 else 1.0)
 	var v:=velocity*0.13-forward*rng.randf_range(0.55,1.35)+lateral*rng.randf_range(0.18,0.58)
 	var start:=at+Vector2(rng.randf_range(-0.055,0.055),rng.randf_range(-0.055,0.055))
-	p.position=Vector3(start.x,CONTACT_HEIGHT,start.y)
+	p.position=Vector3(start.x,surface_height(start)+CONTACT_HEIGHT,start.y)
 	p.velocity=Vector3(v.x,rng.randf_range(0.25,0.54),v.y)
 	p.lifetime=rng.randf_range(0.85,1.55)+heat*0.18
 	p.spread=rng.randf_range(0.77,1.15)*lerpf(0.8,1.12,heat)
@@ -225,10 +230,10 @@ func spawn_chip(at:Vector2,heading:float,velocity:Vector2,side:int)->void:
 	var forward:=Vector2.from_angle(heading)
 	var lateral:=forward.orthogonal()*(-1.0 if side==0 else 1.0)
 	var v:=velocity*0.09-forward*rng.randf_range(0.8,2.4)+lateral*rng.randf_range(0.4,1.3)
-	p.position=Vector3(at.x,0.045,at.y)
+	p.position=Vector3(at.x,surface_height(at)+0.055,at.y)
 	p.velocity=Vector3(v.x,rng.randf_range(0.45,1.2),v.y)
 	p.lifetime=rng.randf_range(0.32,0.73)
-	p.radius=rng.randf_range(0.008,0.021)
+	p.radius=rng.randf_range(0.025,0.050)
 	p.spin=rng.randf_range(4.0,12.0)
 	debris.append(p)
 
@@ -241,7 +246,7 @@ func advance_particles(dt:float)->void:
 		p.velocity.x*=exp(-dt*0.86);p.velocity.z*=exp(-dt*0.86)
 		p.velocity.y=minf(0.86,p.velocity.y+dt*0.24)
 		p.position+=(p.velocity+curl)*dt
-		p.position.y=maxf(CONTACT_HEIGHT,p.position.y)
+		p.position.y=maxf(surface_height(Vector2(p.position.x,p.position.z))+CONTACT_HEIGHT,p.position.y)
 		p.rotation+=p.spin*dt
 	for i in range(debris.size()-1,-1,-1):
 		var p:=debris[i]
@@ -249,17 +254,32 @@ func advance_particles(dt:float)->void:
 		if p.age>=p.lifetime:debris.remove_at(i);continue
 		p.velocity.y-=9.81*dt
 		p.position+=p.velocity*dt
-		if p.position.y<p.radius:
-			p.position.y=p.radius
-			p.velocity.y=absf(p.velocity.y)*0.15
-			p.velocity.x*=0.65;p.velocity.z*=0.65
+		var at:=Vector2(p.position.x,p.position.z)
+		var floor_height:=surface_height(at)+p.radius
+		if p.position.y<floor_height:
+			p.position.y=floor_height
+			var normal:=RoadProfile.surface_normal(at) if terrain_contact else Vector3.UP
+			var vn:=p.velocity.dot(normal)
+			if vn<0.0:
+				# Damp the tiny chip against the local grade, not an old
+				# invisible flat ground plane.
+				var tangent:=p.velocity-normal*vn
+				p.velocity=tangent*0.65-normal*vn*0.15
 
 func write_mark(a:Vector2,b:Vector2,width:float,wear:float)->void:
 	var delta:=b-a
 	if delta.length_squared()<0.0001:return
 	var mid:=a.lerp(b,0.5)
-	var scale_value:=Vector3(delta.length()+0.006,1.0,width*lerpf(0.94,1.08,wear))
-	var pose:=Transform3D(Basis(Vector3.UP,-delta.angle())*Basis.from_scale(scale_value),Vector3(mid.x,0.012,mid.y))
+	var span:=delta.length()
+	var frame:=Basis(Vector3.UP,-delta.angle())
+	if terrain_contact:
+		var slope:=RoadProfile.gradient(mid)
+		var tangent:=Vector3(delta.x,slope.dot(delta),delta.y).normalized()
+		var normal:=RoadProfile.surface_normal(mid)
+		frame=Basis(tangent,normal,tangent.cross(normal).normalized())
+		span=Vector3(delta.x,surface_height(b)-surface_height(a),delta.y).length()
+	var scale_value:=Vector3(span+0.006,1.0,width*lerpf(0.94,1.08,wear))
+	var pose:=Transform3D(frame*Basis.from_scale(scale_value),Vector3(mid.x,surface_height(mid)+(0.017 if terrain_contact else 0.012),mid.y))
 	var params:=Color(lerpf(0.21,0.77,wear),rng.randf(),0,1)
 	marks.multimesh.set_instance_transform(mark_cursor,pose)
 	marks.multimesh.set_instance_custom_data(mark_cursor,params)

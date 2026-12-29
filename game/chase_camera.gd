@@ -2,6 +2,7 @@ extends Camera3D
 
 const Car = preload("res://game/car.gd")
 const Block = preload("res://game/block.gd")
+const RoadProfile=preload("res://game/road_profile.gd")
 # Include near-plane corners and a small motion margin in the swept ray.
 const CAMERA_MARGIN := 0.72
 const AIM_MARGIN := 0.36
@@ -19,6 +20,7 @@ var aim_at := Vector3.ZERO
 # Keep the world-scale authored car and collider intact. The closer
 # view enlarges its screen presence without distorting its proportions.
 var close_car_view := true
+var terrain_contact:=false
 
 
 func safe_ray(origin: Vector2, direction: Vector2, reach: float, padding: float, district: bool) -> float:
@@ -31,7 +33,25 @@ func safe_ray(origin: Vector2, direction: Vector2, reach: float, padding: float,
 	return clampf(clearance,0.0,reach)
 
 
+func ground_point(p:Vector2,offset:float=0.0)->Vector3:
+	return Vector3(p.x,(RoadProfile.height(p) if terrain_contact else 0.0)+offset,p.y)
+
+# A crest can rise behind a descending car. Lift the optical boom just
+# enough to keep the camera/near plane and the sampled look ray above the
+# same analytic terrain; never alter the simulated car or its heading.
+func terrain_clear_look(target:Vector3)->void:
+	if not terrain_contact:return
+	position.y=maxf(position.y,RoadProfile.height(Vector2(position.x,position.z))+0.80)
+	var required:=0.0
+	for i in range(1,16):
+		var t:=float(i)/16.0
+		var at:=position.lerp(target,t)
+		var terrain:=RoadProfile.height(Vector2(at.x,at.z))+0.055
+		required=maxf(required,(terrain-at.y)/(1.0-t))
+	position.y+=maxf(0.0,required)
+
 func safe_look(target: Vector3, fallback: Vector3) -> void:
+	terrain_clear_look(target)
 	aim_at = target
 	var direction := (target-position).normalized()
 	# A zero horizontal boom may occur at a corner; use a non-collinear up
@@ -61,7 +81,7 @@ func follow(car: Car, overview: bool, t: float, gap: float, ready_view: bool, ca
 	# a curb. Project the optical pivot outside padded footprints before
 	# testing either camera arm. Simulation coordinates aren't modified.
 	var pivot := Block.curb(car.position,CAMERA_MARGIN,car.district)
-	var anchor := Vector3(pivot.x,0,pivot.y)
+	var anchor := ground_point(pivot)
 	var direction := car.forward()
 	if car.velocity.dot(direction)>3.0:
 		direction=direction.lerp(car.velocity.normalized(),0.48)
@@ -107,7 +127,9 @@ func follow(car: Car, overview: bool, t: float, gap: float, ready_view: bool, ca
 		position=anchor-nose*reach+Vector3.UP*1.615
 		var here := Vector2(position.x,position.z)
 		var sight := safe_ray(here,-face,12.0,AIM_MARGIN,car.district)
-		safe_look(position-nose*sight-Vector3.UP*0.86,nose)
+		var rear_target:=position-nose*sight-Vector3.UP*0.86
+		if terrain_contact:rear_target=ground_point(Vector2(rear_target.x,rear_target.z),0.755)
+		safe_look(rear_target,nose)
 		fov=56.0
 		return
 	# Hold Q/E to inspect the actual scenery alongside the car. Keep this
@@ -120,7 +142,9 @@ func follow(car: Car, overview: bool, t: float, gap: float, ready_view: bool, ca
 		var from:=Vector2(position.x,position.z)
 		var side_reach:=safe_ray(from,side,18.0,AIM_MARGIN,car.district)
 		var axis:=Vector3(side.x,0,side.y)
-		safe_look(position+axis*maxf(0.10,side_reach)-Vector3.UP*0.35,axis)
+		var side_target:=position+axis*maxf(0.10,side_reach)-Vector3.UP*0.35
+		if terrain_contact:side_target=ground_point(Vector2(side_target.x,side_target.z),1.60)
+		safe_look(side_target,axis)
 		fov=62.0
 		return
 	var ahead := Vector2.from_angle(heading)
@@ -137,7 +161,7 @@ func follow(car: Car, overview: bool, t: float, gap: float, ready_view: bool, ca
 	var close_look:=0.65 if ready_view else lerpf(1.35,6.4,pace)
 	var close_height:=0.30 if ready_view else lerpf(0.45,0.88,pace)
 	var look_len := safe_ray(pivot,ahead,lerpf(close_look if close_view else 5.0+3.4*pace,1.9,tight),AIM_MARGIN,car.district)
-	var look := anchor+axis*look_len+Vector3.UP*(close_height if close_view else 0.94)
+	var look := ground_point(pivot+ahead*look_len,close_height if close_view else 0.94)
 	safe_look(look,axis)
 	if driving:
 		rotate_object_local(Vector3.BACK,corner*(0.026 if car.sport else 0.014))

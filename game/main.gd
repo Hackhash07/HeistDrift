@@ -53,6 +53,7 @@ func _ready() -> void:
 	add_child(beacon)
 	add_child(player)
 	player.build(false)
+	player.terrain_contact=plain_asphalt
 	if not road_only: player.add_child(spray)
 	if road_only:
 		spray.free()
@@ -64,8 +65,10 @@ func _ready() -> void:
 			dry_fx=preload("res://art/dry_tire_effects.gd").new()
 			add_child(dry_fx)
 			dry_fx.configure_from_wheels(player.wheels)
+			dry_fx.terrain_contact=true
 	add_child(police)
 	police.build(true)
+	police.terrain_contact=plain_asphalt
 	if road_only: police.body_finish.set_shader_parameter("daylight",true)
 
 	if expanded and not road_only:
@@ -77,6 +80,7 @@ func _ready() -> void:
 	add_child(marks)
 	add_child(path_view)
 	camera.far = 480.0
+	camera.terrain_contact=plain_asphalt
 	add_child(camera)
 	camera.make_current()
 	add_child(sound)
@@ -125,6 +129,7 @@ func ensure_police_pool()->void:
 		var unit:=Vehicle.new()
 		add_child(unit)
 		unit.build(true)
+		unit.terrain_contact=plain_asphalt
 		if road_only:unit.body_finish.set_shader_parameter("daylight",true)
 		unit.visible=false
 		backup.append(unit)
@@ -230,7 +235,7 @@ func sync_world() -> void:
 		else:
 			city.outside.around(game.player.position)
 			city.environment_pack.around(game.player.position)
-		city.surface.position=Vector3(game.player.position.x,0,game.player.position.y)
+		city.update_road_surface(game.player.position)
 	for i in commuters.size():
 		commuters[i].visible=game.metro
 		if game.metro: commuters[i].sync(game.traffic.cars[i])
@@ -260,6 +265,10 @@ func sync_world() -> void:
 			if game.stage!=Run.HUNT or (plain_asphalt and car.position.distance_squared_to(game.player.position)>55.0*55.0):
 				node.blue.light_energy = 0.0
 				node.red.light_energy = 0.0
+		elif plain_asphalt:
+			# Keep all mobile visual identities projected even when their
+			# geometry is culled. No expensive paint/light updates hidden.
+			node.sync_ground_pose(game.squad.cars[i+1])
 		if i<3 and not game.metro and not road_only: city.road.set_shader_parameter("patrol_%d" % (i+1),pose)
 	if not road_only:
 		for car in [game.player, game.police]:
@@ -337,14 +346,14 @@ func portrait_follow(blend:float)->void:
 	elif not game.finished():camera.heading=lerp_angle(camera.heading,direction.angle(),blend)
 	var ahead:=Vector2.from_angle(camera.heading)
 	var axis:=Vector3(ahead.x,0.0,ahead.y)
-	var anchor:=Vector3(car.position.x,0.0,car.position.y)
+	var anchor:=camera.ground_point(car.position)
 	camera.fov=49.0+pace*4.0
 	camera.arm=5.20+pace*0.48
 	camera.position=anchor-axis*camera.arm+Vector3.UP*(3.65+pace*0.28)
 	var view:=get_viewport().get_visible_rect().size
 	var compact_height:=clampf(2.16-view.y/maxf(1.0,view.x),0.0,0.45)
-	var look_ahead:=maxf(0.65,2.1+pace*1.15-compact_height*7.1)
-	camera.safe_look(anchor+axis*look_ahead+Vector3.UP*0.38,axis)
+	var look_ahead:=maxf(0.45,1.75+pace*1.12-compact_height*7.1)
+	camera.safe_look(camera.ground_point(car.position+ahead*look_ahead,0.17),axis)
 
 
 func _notification(what: int) -> void:

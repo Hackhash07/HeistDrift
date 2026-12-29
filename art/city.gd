@@ -28,6 +28,7 @@ var open_road_scene:Node3D
 var environment_pack := preload("res://art/environment_pack.gd").new()
 var outside := preload("res://art/outskirts.gd").new()
 var surface := MeshInstance3D.new()
+var dry_terrain:Node3D
 var road := ShaderMaterial.new()
 var env := Environment.new()
 var moon := DirectionalLight3D.new()
@@ -159,24 +160,39 @@ func build_open_road()->void:
 	moon.directional_shadow_max_distance=90.0
 	moon.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(moon)
-	var asphalt:=PlaneMesh.new()
-	asphalt.size=Vector2.ONE*(1500.0 if plain_asphalt else 1100.0)
 	if plain_asphalt:
 		road.shader=preload("res://art/plain_asphalt.gdshader")
 		road.set_shader_parameter("asphalt_color",load("res://assets/environment/plain_asphalt_diffuse_2k.jpg"))
 		road.set_shader_parameter("asphalt_pbr",load("res://assets/environment/plain_asphalt_pbr_2k.png"))
+		surface.name="DryRoadSurface"
+		add_child(surface)
+		dry_terrain=preload("res://art/dry_road_terrain.gd").new()
+		dry_terrain.name="ContinuousDryTerrain"
+		dry_terrain.material=road
+		dry_terrain.far_surface=surface
+		add_child(dry_terrain)
+		dry_terrain.around(Vector2.ZERO)
 	else:
+		var asphalt:=PlaneMesh.new()
+		asphalt.size=Vector2.ONE*1100.0
 		road.shader=preload("res://art/dry_road.gdshader")
 		road.set_shader_parameter("source_asphalt",load("res://assets/environment/clean_asphalt_diffuse.jpg"))
 		road.set_shader_parameter("asphalt_asset",true)
-	asphalt.material=road
-	surface.mesh=asphalt
-	surface.name="DryRoadSurface"
-	add_child(surface)
-	if not plain_asphalt:
+		asphalt.material=road
+		surface.mesh=asphalt
+		surface.name="DryRoadSurface"
+		add_child(surface)
 		open_road_scene=preload("res://art/open_road.gd").new()
 		open_road_scene.name="OpenRoad"
 		add_child(open_road_scene)
+
+
+# Main calls this instead of moving the actual plain terrain. World-fixed
+# chunks stream only when crossing a tile; legacy scenes retain old plane
+# movement, so no shared collision/route behavior changes.
+func update_road_surface(point:Vector2)->void:
+	if plain_asphalt and is_instance_valid(dry_terrain):dry_terrain.around(point)
+	else:surface.position=Vector3(point.x,0,point.y)
 
 
 # Smooth regional atmosphere from the same seeded landscape classifier.

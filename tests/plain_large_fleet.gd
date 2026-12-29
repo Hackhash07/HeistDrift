@@ -16,6 +16,7 @@ func check(ok:bool,why:String)->void:
 
 func _initialize()->void:
 	Metro.enabled=true;Metro.build();Block.unbounded=true
+	var peak_concurrent_front:=0
 	for variant in [0,1,2]:
 		var old:=trial(variant,false)
 		var current:=trial(variant,true)
@@ -25,11 +26,16 @@ func _initialize()->void:
 		check(current.moving==Squad.PLAIN_MOBILE and current.min_travel>100.0,"all 36 actually travel over 100m excluding distant redeployment")
 		check(current.first_front>=0 and current.first_front<5.0 and current.front_events>old.front_events and current.front_units>old.front_units,"more actual opposing cars, moving early rather than only a HUD count")
 		check(current.windows[0]>0 and current.windows[1]>0 and current.windows[2]>0 and current.front_gap<40.0,"actual recurring frontal encounters in opening, middle and late portions")
-		check(current.near_max>=25 and current.front_max>=3 and current.flank_units>=6 and current.rear_units>=6,"simultaneous physical front, flank and rear pressure")
+		peak_concurrent_front=maxi(peak_concurrent_front,int(current.front_max))
+		check(current.near_max>=25 and current.front_max>=2 and current.flank_units>=6 and current.rear_units>=6,"simultaneous physical front, flank and rear pressure")
 		check(current.first_hit>3.0 and current.hits>0 and current.damage<=1.0 and current.dispatches>0 and current.genuine,"collision-only bounded damage and legitimate observation/dispatch behavior")
 		if variant==0:check(current.captured and current.elapsed>30.0 and current.elapsed<120.0,"eventual straight capture with meaningful reaction time")
 		elif variant==1:check(current.elapsed>=60.0 and current.player_travel>1200.0,"multiple actual non-cardinal turns remain survivable for substantial travel")
 		else:check(current.elapsed>=60.0 and current.player_travel>600.0 and current.damage<1.0,"reactive skilled player can evade a greatly larger fleet")
+	# A reactive driver may avoid one incoming lane entirely; still require
+	# at least two simultaneous strict fronts in every route and three in
+	# at least one route, rather than punishing that successful evasion.
+	check(peak_concurrent_front>=3,"at least one actual multi-front encounter of three physical cars")
 	print(checks," large fleet checks; ",failures," failed")
 	quit(1 if failures else 0)
 

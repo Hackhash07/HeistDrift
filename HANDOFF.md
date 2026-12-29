@@ -1,3 +1,5 @@
+> **Current release** — [Open Asphalt handoff](OPEN-ASPHALT-HANDOFF.md). The cargo and city instructions below are historical. Follow the newer guide for the default game.
+
 # Heist Drift · continuation for Dot
 
 Work only in `~/projects/HeistDrift`. This folder initially had no Git repository. Preserve the four concept images in `visual-references/` and both original ZIPs in Downloads. The user authorized Blender from blender.org for the two car conversions. No other software, dependency, asset or repository download, install or execution has approval. Keep model scripts disabled. Do not use the broken Homebrew Blender wrapper.

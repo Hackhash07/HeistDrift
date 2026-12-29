@@ -2,9 +2,9 @@
 
 [Play in your browser](https://hackhash07.github.io/HeistDrift/) · [Public source](https://github.com/Hackhash07/HeistDrift).
 
-The website now opens straight into the original solo open-asphalt pursuit again. No room creation, weapons, loot, multiplayer arena or police/thief selection. Match survival is measured until real police collision damage reaches 100%; restart to try again. Same red LaFerrari asset, golden sky, exact restored arcade driving and 36-car fleet. The dry PBR asphalt now has actual rolling 3D geometry, weathered surface finish, world-anchored small debris, and grade-aligned tires, camera, smoke and skid marks. No blocking debris or barriers; the horizontal simulation remains arcade.
+The website now opens straight into the original solo open-asphalt pursuit again. No room creation, weapons, loot, multiplayer arena or police/thief selection. Match survival is measured until real police collision damage reaches 100%; restart to try again. Same red LaFerrari asset, golden sky, arcade steering with updated braking and line interceptions and 156-car fleet. The dry PBR asphalt now has actual rolling 3D geometry, weathered surface finish, world-anchored small debris, and grade-aligned tires, camera, smoke and skid marks. No blocking debris or barriers; the horizontal simulation remains arcade.
 
-The full fleet is 36 mobile police; no parked obstacles. Eleven early front/flank approaches are staged before the run, later distant dispatches maintain pressure. HUD and radar report physical active/near/oncoming units rather than fabricated counts. See DOT-PURSUIT-INTENSITY-HANDOFF.md for measured rules and limits.
+The fleet includes 36 core police, 84 inbound units and 36 flank units. See [current measurements and limitations](OPEN-ASPHALT-HANDOFF.md).
 
 Desktop keyboard: W/S or up/down drive/brake; A/D or left/right steer; Space drift; Shift rear camera; Q/E side view; R restart; M mute; Tab radar. Phone: point-and-hold GO, brake, steer, drift and rear; simultaneous independent touches; restart and sound controls. Portrait HUD and rear camera have separate layout.
 

@@ -12,6 +12,8 @@ func check(ok:bool,why:String)->void:
 func _initialize()->void: run.call_deferred()
 func run()->void:
 	var scene:Main=load("res://main.tscn").instantiate()
+	# Retain the historical survival scenario; rival_chase tests the new default.
+	scene.rival_enabled=false
 	root.add_child(scene);scene.set_process(false);scene.set_physics_process(false)
 	var g:=scene.game
 	var fx=scene.dry_fx

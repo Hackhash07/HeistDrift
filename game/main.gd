@@ -12,6 +12,8 @@ const Touch = preload("res://game/chase_touch.gd")
 var game := Run.new()
 var city := City.new()
 var player := preload("res://art/coupe.gd").new()
+var rival_visual:Node3D
+var rival_enabled:=not OS.get_cmdline_user_args().has("--survival")
 var police := Vehicle.new()
 var backup: Array[Node3D] = []
 var commuters: Array[Node3D]=[]
@@ -72,6 +74,17 @@ func _ready() -> void:
 			add_child(dry_fx)
 			dry_fx.configure_from_wheels(player.wheels)
 			dry_fx.terrain_contact=true
+	if plain_asphalt and rival_enabled:
+		rival_visual=preload("res://art/coupe.gd").new()
+		add_child(rival_visual)
+		rival_visual.name="BlueFerrari"
+		rival_visual.build(false)
+		rival_visual.terrain_contact=true
+		rival_visual.enable_dry_art()
+		for finish in rival_visual.finishes.values():
+			if finish is ShaderMaterial and finish.shader!=preload("res://art/dry_rubber.gdshader"):finish.set_shader_parameter("daylight",true)
+		rival_visual.finishes["carbodymat"].set_shader_parameter("lacquer",Color("135ce5"))
+		rival_visual.cargo.hide()
 	add_child(police)
 	police.build(true)
 	police.terrain_contact=plain_asphalt
@@ -135,6 +148,7 @@ func reset(mission := false, damage_rule := true) -> void:
 	camera.reset_cinematic_motion()
 	if lens_effect!=null:lens_effect.hide()
 	game = Run.new(true, mission,hard_mode,expanded,true,damage_rule,road_only,plain_asphalt)
+	if plain_asphalt and rival_enabled:game.enable_rival()
 	hud.game = game
 	ensure_police_pool()
 	initialize_supports=true
@@ -281,6 +295,9 @@ func sync_world() -> void:
 	police.visible = game.stage == Run.HUNT or (game.hard_mode and game.stage==Run.RETURN)
 	if plain_asphalt:police.visible=police.visible and game.police.position.distance_squared_to(game.player.position)<PLAIN_RENDER_RANGE*PLAIN_RENDER_RANGE
 	player.sync(game.player, pulse)
+	if rival_visual!=null:
+		rival_visual.visible=game.rival!=null and game.rival.gap(game.player)<PLAIN_RENDER_RANGE
+		if rival_visual.visible:rival_visual.sync(game.rival.car,pulse)
 	if not road_only: spray.emit_slip(game.player.sliding and not game.finished(),game.player.velocity.length(),game.player.wet_road,game.player.surface_grip)
 	police.sync(game.police, pulse)
 	if game.stage!=Run.HUNT or (plain_asphalt and game.police.position.distance_squared_to(game.player.position)>55.0*55.0):

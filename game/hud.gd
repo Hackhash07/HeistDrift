@@ -9,6 +9,8 @@ const Block = preload("res://game/block.gd")
 const CYAN := Color("45ffdf")
 const GOLD := Color("ffc572")
 const RED := Color("ff5470")
+const RIVAL_TINT := Color("77adff")
+const RoadProfile=preload("res://game/road_profile.gd")
 const ICE := Color("e8f3ff")
 const MUTED := Color("a8bdd3")
 const PANEL := Color("061023e8")
@@ -96,6 +98,7 @@ func _draw() -> void:
 	if mobile_mode:
 		draw_mobile()
 		return
+	if game.rival!=null and not overview and not game.finished():draw_rival_marker(false)
 	var p := game.pursuit
 	var title := "STEAL THE CARGO"
 	var hint := "Drive through the amber ring"
@@ -131,8 +134,14 @@ func _draw() -> void:
 			title = "SWEEPING THE STREETS" if p.state==Pursuit.LOST else "POLICE PURSUIT"
 			hint = "Break sight · Police keep searching" if p.state==Pursuit.LOST else "Keep moving · Watch the streets ahead"
 		panel(748,40,424,104 if game.damage_capture else 76,CYAN)
-		label(748,73,"SURVIVED   %06.1f s" % game.elapsed,27,ICE,HORIZONTAL_ALIGNMENT_CENTER,424)
-		label(748,102,"SESSION BEST   %.1f s" % maxf(game.elapsed,best_survival),18,MUTED,HORIZONTAL_ALIGNMENT_CENTER,424)
+		if game.rival!=null:
+			label(748,73,"BLUE FERRARI  %dm"%roundi(game.rival.gap(game.player)),27,RIVAL_TINT,HORIZONTAL_ALIGNMENT_CENTER,424)
+			var target_status:="%.1fs  •  %s"%[game.elapsed,rival_bearing(game)]
+			if game.rival.lock_time>0.0:target_status="CATCHING  %d%%"%roundi(game.rival.progress()*100.0)
+			label(748,102,target_status,18,ICE,HORIZONTAL_ALIGNMENT_CENTER,424)
+		else:
+			label(748,73,"SURVIVED   %06.1f s" % game.elapsed,27,ICE,HORIZONTAL_ALIGNMENT_CENTER,424)
+			label(748,102,"SESSION BEST   %.1f s" % maxf(game.elapsed,best_survival),18,MUTED,HORIZONTAL_ALIGNMENT_CENTER,424)
 		if game.damage_capture:
 			var district:=DistrictLayout.district(Vector2i((game.player.position/72.0).round()))
 			var crossing_text:="OPEN ASPHALT"
@@ -147,7 +156,7 @@ func _draw() -> void:
 		fill=game.squad.police_damage
 		var damage_pct:=100.0 if fill>=1.0 else minf(99.9,fill*100.0)
 		tint=RED if fill>=0.75 else GOLD if fill>=0.35 else CYAN
-		title="VEHICLE DISABLED" if game.finished() else ("CRITICAL DAMAGE" if fill>=0.75 else ("POLICE SEARCHING" if p.state==Pursuit.LOST else "POLICE PURSUIT"))
+		title="TARGET CAUGHT" if game.won_rival() else ("VEHICLE DISABLED" if game.finished() else ("CRITICAL DAMAGE" if fill>=0.75 else ("POLICE SEARCHING" if p.state==Pursuit.LOST else "POLICE PURSUIT")))
 		hint="POLICE DAMAGE    %.1f / 100" % damage_pct
 		if game.started and not game.finished() and game.elapsed-game.squad.latest_damage_time<0.9:
 			hint+="  +%.1f" % (game.squad.latest_damage_amount*100.0)
@@ -232,7 +241,7 @@ func _draw() -> void:
 	elif not game.started:
 		panel(398,927,1124,109,CYAN)
 		label(398,971,"W Drive    S Brake/reverse    A D Steer    SPACE Drift    SHIFT Rear    Q/E Sides",22,ICE,HORIZONTAL_ALIGNMENT_CENTER,1124)
-		label(398,1013,("TAB Map   F3 Debug   V Lens   P Frame Times   R Restart   M Sound" if game.road_only else "TAB Map   F3 Debug   4 Skyline   R Restart   M Sound"),20,MUTED,HORIZONTAL_ALIGNMENT_CENTER,1124)
+		label(398,1013,("CATCH BLUE FERRARI · STAY WITHIN 7m FOR 0.65s · R RESTART" if game.rival!=null else ("TAB Map   F3 Debug   V Lens   P Frame Times   R Restart   M Sound" if game.road_only else "TAB Map   F3 Debug   4 Skyline   R Restart   M Sound")),20,MUTED,HORIZONTAL_ALIGNMENT_CENTER,1124)
 	elif game.stage == Run.HUNT:
 		panel(745,980,430,53,tint)
 		if game.damage_capture:
@@ -264,16 +273,18 @@ func _draw() -> void:
 	if muted:
 		label(64,800,"MUTED",18,ICE)
 	if game.finished():
-		var result := "CAUGHT" if p.state==Pursuit.CAUGHT else ("DELIVERED" if game.mission else "ESCAPED")
+		var result := "CAUGHT" if p.state==Pursuit.CAUGHT else ("TARGET CAUGHT" if game.won_rival() else ("DELIVERED" if game.mission else "ESCAPED"))
 		draw_rect(Rect2(0,0,1920,1080),Color(0.01,0.02,0.06,0.53))
 		var color := RED if result=="CAUGHT" else CYAN
 		panel(638,421,644,238,color)
-		label(638,524,result,64,color,HORIZONTAL_ALIGNMENT_CENTER,644)
+		label(638,524,result,48 if game.won_rival() else 64,color,HORIZONTAL_ALIGNMENT_CENTER,644)
 		label(638,582,("%.2f s  /  At capture %d km/h  /  R Restart" % [game.elapsed,roundi(game.capture_speed)]) if result=="CAUGHT" else ("%.2f s     /     R   Restart" % game.elapsed),25,ICE,HORIZONTAL_ALIGNMENT_CENTER,644)
 		if result=="CAUGHT" and game.damage_capture:
 			label(638,622,capture_damage_caption(game.squad.damaging_hits),19,RED,HORIZONTAL_ALIGNMENT_CENTER,644)
 		elif result=="CAUGHT" and game.hard_mode:
 			label(638,622,"%d of %d dispatched   /   R Restart" % [game.squad.count_active(),game.squad.cars.size()],19,MUTED,HORIZONTAL_ALIGNMENT_CENTER,644)
+		elif game.won_rival():
+			label(638,622,"BLUE FERRARI CAUGHT · DAMAGE %.1f%%"%(game.squad.police_damage*100.0),19,RIVAL_TINT,HORIZONTAL_ALIGNMENT_CENTER,644)
 		else:
 			label(638,622,"DRIFT %d pts   /   BEST %d   /   R Restart" % [roundi(game.drift_points),roundi(game.best_chain)],19,MUTED,HORIZONTAL_ALIGNMENT_CENTER,644)
 
@@ -363,6 +374,11 @@ func mobile_radar(rect:Rect2,u:float)->void:
 			var direction:Vector2=edges[i].radial.normalized()
 			var p:=center+direction*(radius-2*u)
 			draw_colored_polygon(PackedVector2Array([p+direction*3*u,p-direction*3*u+direction.orthogonal()*3*u,p-direction*3*u-direction.orthogonal()*3*u]),edges[i].color)
+	if game.rival!=null:
+		var delta:=game.rival.car.position-game.player.position
+		var radial:=Vector2(delta.dot(right),-delta.dot(forward))
+		var target_at:=center+(radial*(radius/200.0)).limit_length(radius-4*u)
+		map_diamond(target_at,5*u,RIVAL_TINT)
 	draw_colored_polygon(PackedVector2Array([center+Vector2(0,-5*u),center+Vector2(-4*u,4*u),center+Vector2(4*u,4*u)]),ICE)
 
 func draw_mobile()->void:
@@ -370,6 +386,7 @@ func draw_mobile()->void:
 	var u:float=boxes.unit
 	var top:Rect2=boxes.top
 	var portrait:=size.y>size.x
+	if game.rival!=null and not game.finished():draw_rival_marker(true)
 	var p:=game.pursuit
 	var damage:=clampf(game.squad.police_damage if game.damage_capture and game.squad!=null else game.player.damage,0.0,1.0)
 	var damage_color:=RED if damage>=0.75 else (GOLD if damage>=0.35 else CYAN)
@@ -382,9 +399,14 @@ func draw_mobile()->void:
 	mobile_text(Vector2(left,y+36*u),"%d / 100"%floori(damage*100.0),18,u,damage_color)
 	var track:=Rect2(left,y+43*u,86*u,6*u)
 	draw_rect(track,Color("2c4153"));draw_rect(Rect2(track.position,Vector2(track.size.x*damage,track.size.y)),damage_color)
-	mobile_text(Vector2(center,y+15*u),"SURVIVED",11,u,MUTED,1)
-	mobile_text(Vector2(center,y+39*u),"%.1f s"%game.elapsed,22,u,ICE,1)
-	if portrait:mobile_text(Vector2(center,y+64*u),"BEST %.1fs"%maxf(game.elapsed,best_survival),11,u,MUTED,1)
+	if game.rival!=null:
+		mobile_text(Vector2(center,y+15*u),"TARGET · %.0fs"%game.elapsed,11,u,RIVAL_TINT,1)
+		mobile_text(Vector2(center,y+39*u),"%dm"%roundi(game.rival.gap(game.player)),22,u,RIVAL_TINT,1)
+		if portrait:mobile_text(Vector2(center,y+64*u),("CATCH %d%%"%roundi(game.rival.progress()*100.0) if game.rival.lock_time>0.0 else rival_bearing(game)),11,u,ICE,1)
+	else:
+		mobile_text(Vector2(center,y+15*u),"SURVIVED",11,u,MUTED,1)
+		mobile_text(Vector2(center,y+39*u),"%.1f s"%game.elapsed,22,u,ICE,1)
+		if portrait:mobile_text(Vector2(center,y+64*u),"BEST %.1fs"%maxf(game.elapsed,best_survival),11,u,MUTED,1)
 	mobile_text(Vector2(right,y+15*u),"SPEED",11,u,MUTED,2)
 	mobile_text(Vector2(right,y+39*u),"%d km/h"%roundi(game.player.velocity.length()*3.6),19,u,ICE,2)
 	if portrait:mobile_text(Vector2(right,y+64*u),"DRIFT %d"%roundi(game.drift_points+game.drift_chain),11,u,GOLD,2)
@@ -423,8 +445,8 @@ func draw_mobile()->void:
 	if game.finished():
 		var message:=Rect2(size.x*0.10,size.y*(0.37 if portrait else 0.41),size.x*0.80,100*u)
 		mobile_card(message,RED if p.state==Pursuit.CAUGHT else CYAN)
-		mobile_text(Vector2(message.get_center().x,message.position.y+29*u),"VEHICLE DISABLED" if p.state==Pursuit.CAUGHT and game.damage_capture else title,19,u,RED if p.state==Pursuit.CAUGHT else CYAN,1)
-		mobile_text(Vector2(message.get_center().x,message.position.y+55*u),"%.1f s  •  %d km/h"%[game.elapsed,roundi(game.capture_speed)],14,u,ICE,1)
+		mobile_text(Vector2(message.get_center().x,message.position.y+29*u),"TARGET CAUGHT" if game.won_rival() else ("VEHICLE DISABLED" if p.state==Pursuit.CAUGHT and game.damage_capture else title),19,u,RED if p.state==Pursuit.CAUGHT else CYAN,1)
+		mobile_text(Vector2(message.get_center().x,message.position.y+55*u),("%.1f s  •  %.0f%% DAMAGE"%[game.elapsed,game.squad.police_damage*100.0] if game.won_rival() else "%.1f s  •  %d km/h"%[game.elapsed,roundi(game.capture_speed)]),14,u,ICE,1)
 		mobile_text(Vector2(message.get_center().x,message.position.y+82*u),"TAP RESTART",14,u,GOLD,1)
 
 
@@ -723,6 +745,10 @@ func metro_map(center: Vector2, full: bool) -> void:
 			var edge:=line[1]
 			var dir:Vector2=(edge-center).normalized()
 			draw_colored_polygon(PackedVector2Array([edge+dir*4,edge-dir*5+dir.orthogonal()*4,edge-dir*5-dir.orthogonal()*4]),data.color)
+	if game.rival!=null:
+		var target_at:=center+(game.rival.car.position-origin)*scale_px
+		var clipped:=clip_map_segment(center,target_at,frame.grow(-9))
+		if clipped.size()==2:map_diamond(clipped[1],9.0 if full else 7.0,RIVAL_TINT)
 	var nose := game.player.forward()*12
 	draw_colored_polygon(PackedVector2Array([center+nose,center-nose*0.75+nose.orthogonal()*0.66,center-nose*0.75-nose.orthogonal()*0.66]),ICE)
 	draw_rect(frame,Color("7893ac"),false,1.0)
@@ -777,3 +803,35 @@ func metro_city_atlas(center:Vector2)->void:
 	draw_circle(here,7.0,ICE)
 	draw_rect(rect,Color("7893ac"),false,1.6)
 	label(center.x-radius,center.y-radius-15,("OPEN ROAD NETWORK · Z LOCAL DETAIL" if game.road_only else "WHOLE CITY · MAJOR ROAD DIAGRAM · Z LOCAL DETAIL"),17,MUTED)
+
+static func rival_bearing(g:Run)->String:
+	if g.rival==null:return ""
+	var delta:=g.rival.car.position-g.player.position
+	if delta.length()<0.1:return "CLOSE"
+	var angle:=g.player.forward().angle_to(delta)
+	if absf(angle)<0.45:return "AHEAD"
+	if absf(angle)>2.5:return "BEHIND"
+	return "LEFT" if angle<0.0 else "RIGHT"
+
+func draw_rival_marker(mobile:bool)->void:
+	if follow_camera==null or game.rival==null:return
+	var point:=game.rival.car.position
+	if game.rival.gap(game.player)>330.0:return
+	var world:=Vector3(point.x,RoadProfile.height(point)+2.0,point.y)
+	if follow_camera.is_position_behind(world):return
+	var vp:=follow_camera.get_viewport().get_visible_rect().size
+	if vp.x<=0.0 or vp.y<=0.0:return
+	var px:=follow_camera.unproject_position(world)/vp*size
+	var margin:=12.0 if mobile else 25.0
+	# Never cover the controls/primary HUD. Radar and bearing remain when
+	# the actual world projection is outside the usable road view.
+	if mobile:
+		if not Rect2(margin,size.y*0.27,size.x-2*margin,size.y*0.34).has_point(px):return
+	else:
+		if not Rect2(80,215,1760,570).has_point(px):return
+		if Rect2(1545,180,355,200).has_point(px):return
+	var r:=6.0 if mobile else 12.0
+	draw_colored_polygon(PackedVector2Array([px+Vector2.UP*r,px+Vector2.RIGHT*r,px+Vector2.DOWN*r,px+Vector2.LEFT*r]),Color("071b36"))
+	map_diamond(px,r,RIVAL_TINT)
+	if not mobile:
+		label(px.x-92,px.y-17,"TARGET",18,RIVAL_TINT,HORIZONTAL_ALIGNMENT_CENTER,184)

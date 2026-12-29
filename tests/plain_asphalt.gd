@@ -17,6 +17,8 @@ func _initialize()->void: run.call_deferred()
 func run()->void:
 	var before:=Time.get_ticks_usec()
 	var scene:Main=load("res://main.tscn").instantiate()
+	# Retain the historical survival scenario; rival_chase tests the new default.
+	scene.rival_enabled=false
 	root.add_child(scene);scene.set_physics_process(false);scene.set_process(false)
 	print("Plain asphalt scene CPU setup ",(Time.get_ticks_usec()-before)/1000.0,"ms")
 	var g:=scene.game

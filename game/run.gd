@@ -5,6 +5,8 @@ const Chaser = preload("res://ai/chaser.gd")
 const Pursuit = preload("res://ai/pursuit.gd")
 const Graph = preload("res://ai/road_graph.gd")
 const Squad = preload("res://ai/squad.gd")
+const Rival = preload("res://ai/rival.gd")
+var rival:Rival
 const CARGO := Vector2(-16,36)
 const SAFEHOUSE := Vector2(36,-86)
 const PICKUP_RADIUS := 5.0
@@ -84,8 +86,14 @@ func _init(district := false, heist := false, hard := false, expanded := false, 
 			else: squad.start(pursuit.last_seen)
 
 
+func enable_rival()->void:
+	if plain_asphalt and not mission:rival=Rival.new(player,squad.cars)
+
+func won_rival()->bool:
+	return rival!=null and rival.caught and pursuit.state!=Pursuit.CAUGHT
+
 func finished() -> bool:
-	return stage == DELIVERED or pursuit.state == Pursuit.CAUGHT or (not mission and pursuit.finished())
+	return won_rival() or stage == DELIVERED or pursuit.state == Pursuit.CAUGHT or (not mission and pursuit.finished())
 
 
 func objective() -> Vector2:
@@ -143,6 +151,8 @@ func step(throttle: float, turn: float, brake: bool, dt: float) -> void:
 			stage = RETURN
 			escape_notice = 3.5
 			nav_refresh = 0.0
+	if rival!=null and not finished():
+		rival.step(player,squad.cars,dt)
 	if stage == RETURN:
 		escape_notice = maxf(0.0,escape_notice-dt)
 		if hard_mode: squad.disengage(player,dt)

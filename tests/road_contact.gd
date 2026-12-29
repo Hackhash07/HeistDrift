@@ -52,6 +52,8 @@ func check_camera(camera)->bool:
 
 func run()->void:
 	var scene:Main=load("res://main.tscn").instantiate()
+	# Historical matched-trajectory survival fixture; new rival has its own test.
+	scene.rival_enabled=false
 	root.add_child(scene)
 	scene.set_process(false);scene.set_physics_process(false)
 	var g:=scene.game

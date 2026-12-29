@@ -7,6 +7,9 @@ uniform vec2 origin_xz;
 uniform vec2 facing;
 uniform float clearcoat = 0.42;
 uniform float color_presence = 0.0;
+uniform bool glazing=false;
+uniform vec4 panel_wear=vec4(0.0);
+uniform mat4 body_inverse;
 uniform bool daylight = false;
 varying vec3 wp;
 void vertex(){
@@ -33,21 +36,37 @@ void fragment(){
 	ROUGHNESS = 0.31;
 	if(daylight) {
 		// Use the actual daylight environment and direct light, no fake city neon.
-		ALBEDO = lacquer * 0.70;
+		ALBEDO = lacquer * (glazing ? 0.19 : 0.57);
 		EMISSION = lacquer * 0.006;
-		METALLIC = 0.14;
-		ROUGHNESS = 0.31;
-		CLEARCOAT = 0.47;
-		CLEARCOAT_ROUGHNESS = 0.24;
+		METALLIC = glazing ? 0.04 : 0.23;
+		ROUGHNESS = glazing ? 0.115 : 0.275;
+		SPECULAR = glazing ? 0.29 : 0.38;
+		CLEARCOAT = glazing ? 0.0 : 0.64;
+		CLEARCOAT_ROUGHNESS = 0.16;
 	}
 	if(damage>0.0){
 		vec2 p=wp.xz-origin_xz;
 		float x=dot(p,facing);
 		float z=dot(p,vec2(-facing.y,facing.x));
-		float scar=seed2(floor(vec2((x+z)*4.0,wp.y*112.0+z*5.0)));
-		float wear=smoothstep(0.95-damage*0.65,1.0,scar)*smoothstep(1.55,2.3,abs(x));
+		float wear=0.0;
+		if(dot(panel_wear,vec4(1.0))>0.0){
+			// Chassis coordinates in metres keep scoring fixed to the
+			// panels, even under suspension motion or a negative grade.
+			vec3 q=(body_inverse*vec4(wp,1.0)).xyz;
+			float ends=smoothstep(1.54,2.24,abs(q.x))*(q.x>0.0 ? panel_wear.x : panel_wear.y);
+			float sides=smoothstep(0.77,1.07,abs(q.z))*(q.z<0.0 ? panel_wear.z : panel_wear.w);
+			float severity=max(ends,sides)*(1.0-smoothstep(0.56,0.97,q.y));
+			vec2 coord=vec2(q.x+q.z,q.y+0.045*q.z+0.013*sin(q.x*9.0));
+			float scratch=seed2(floor(coord*vec2(6.0,160.0)));
+			float grit=seed2(floor(coord*vec2(59.0,91.0)));
+			wear=smoothstep(0.96-severity*0.50,1.0,scratch)*smoothstep(0.0,0.2,severity)*(0.25+0.75*grit);
+		}else{
+			float scar=seed2(floor(vec2((x+z)*5.0,wp.y*124.0+z*5.0)));
+			wear=smoothstep(0.95-damage*0.55,1.0,scar)*smoothstep(1.55,2.3,abs(x));
+		}
 		ALBEDO=mix(ALBEDO,vec3(0.105,0.095,0.09),wear);
 		ROUGHNESS+=wear*0.57;
+		if(daylight) CLEARCOAT=(glazing ? 0.0 : 0.64)*(1.0-wear);
 		EMISSION*=1.0-wear;
 	}
 }

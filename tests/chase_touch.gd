@@ -57,7 +57,7 @@ func go()->void:
 	check(scene.plain_asphalt and scene.city.road_only and scene.city.open_road_scene==null and scene.game.player.arcade_dry_fx and not scene.game.player.realistic_dry,"actual uninterrupted dry solo chase and old arcade handling")
 	check(scene.game.squad.cars.size()==Squad.PLAIN_MOBILE and scene.backup.size()==Squad.PLAIN_MOBILE-1 and Hud.fleet_mobile_count(scene.game)==Squad.PLAIN_MOBILE,"actual 36 mobile simulation/render pool and truthful count")
 	check(scene.touch.touch_mode and scene.hud.mobile_mode and not scene.game.started,"portrait touch enabled directly without lobby")
-	for phone in [Vector2i(390,844),Vector2i(360,800),Vector2i(320,640)]:
+	for phone in [Vector2i(390,844),Vector2i(360,800),Vector2i(320,640),Vector2i(320,568)]:
 		root.size=phone
 		for i in 3:await process_frame
 		scene.refresh_touch_layout()
@@ -77,6 +77,11 @@ func go()->void:
 		send_touch(scene,1,"throttle",true);send_touch(scene,2,"left",true);send_touch(scene,3,"drift",true);send_touch(scene,4,"rear",true)
 		var state:=scene.touch.state()
 		check(state.throttle==1.0 and state.turn==-1.0 and state.drift and state.rear,"four independent finger actions "+str(phone))
+		send_touch(scene,5,"brake",true)
+		check(scene.touch.state().throttle==0.0 and scene.touch.state().drift,"opposing pedals cancel while drift held")
+		send_touch(scene,1,"throttle",false)
+		check(scene.touch.state().throttle==-1.0 and scene.touch.state().turn==-1.0,"steer and brake independently")
+		send_touch(scene,5,"brake",false);send_touch(scene,1,"throttle",true)
 		send_touch(scene,3,"drift",false)
 		state=scene.touch.state()
 		check(state.throttle==1.0 and state.turn==-1.0 and not state.drift and state.rear,"release one finger leaves others")

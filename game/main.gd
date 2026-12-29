@@ -69,6 +69,7 @@ func _ready() -> void:
 	add_child(police)
 	police.build(true)
 	police.terrain_contact=plain_asphalt
+	if plain_asphalt:police.configure_distance_detail()
 	if road_only: police.body_finish.set_shader_parameter("daylight",true)
 
 	if expanded and not road_only:
@@ -130,6 +131,7 @@ func ensure_police_pool()->void:
 		add_child(unit)
 		unit.build(true)
 		unit.terrain_contact=plain_asphalt
+		if plain_asphalt:unit.configure_distance_detail()
 		if road_only:unit.body_finish.set_shader_parameter("daylight",true)
 		unit.visible=false
 		backup.append(unit)
@@ -160,6 +162,9 @@ func apply_touch_layout()->void:
 	var view:=get_viewport().get_visible_rect().size
 	if view.x<1 or view.y<1:return
 	hud.mobile_mode=touch.touch_mode
+	if plain_asphalt:
+		city.moon.directional_shadow_max_distance=42.0 if hud.mobile_mode else 78.0
+		city.moon.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL if hud.mobile_mode else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	hud.position=Vector2.ZERO
 	if hud.mobile_mode:
 		hud.scale=Vector2.ONE
@@ -236,6 +241,9 @@ func sync_world() -> void:
 			city.outside.around(game.player.position)
 			city.environment_pack.around(game.player.position)
 		city.update_road_surface(game.player.position)
+		if plain_asphalt:
+			var car:=game.player
+			city.road.set_shader_parameter("chassis",Vector4(car.position.x,car.position.y,car.forward().x,car.forward().y))
 	for i in commuters.size():
 		commuters[i].visible=game.metro
 		if game.metro: commuters[i].sync(game.traffic.cars[i])
@@ -260,7 +268,8 @@ func sync_world() -> void:
 		var pose := Vector4(100000,100000,1,0)
 		if node.visible:
 			var car = game.squad.cars[i+1]
-			node.sync(car,1.0-pulse if i==0 else pulse)
+			var phase:=0.5+0.49*sin(game.elapsed*18.0+i*2.4) if plain_asphalt else (1.0-pulse if i==0 else pulse)
+			node.sync(car,phase)
 			pose = Vector4(car.position.x,car.position.y,car.forward().x,car.forward().y)
 			if game.stage!=Run.HUNT or (plain_asphalt and car.position.distance_squared_to(game.player.position)>55.0*55.0):
 				node.blue.light_energy = 0.0
@@ -347,7 +356,8 @@ func portrait_follow(blend:float)->void:
 	var ahead:=Vector2.from_angle(camera.heading)
 	var axis:=Vector3(ahead.x,0.0,ahead.y)
 	var anchor:=camera.ground_point(car.position)
-	camera.fov=49.0+pace*4.0
+	var short_screen:=1.0-smoothstep(1.78,2.0,get_viewport().get_visible_rect().size.aspect() ** -1.0)
+	camera.fov=49.0+pace*4.0+short_screen*lerpf(7.0,2.0,pace)
 	camera.arm=5.20+pace*0.48
 	camera.position=anchor-axis*camera.arm+Vector3.UP*(3.65+pace*0.28)
 	var view:=get_viewport().get_visible_rect().size

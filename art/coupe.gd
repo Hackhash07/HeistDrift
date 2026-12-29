@@ -12,6 +12,7 @@ func finish(key: String) -> Material:
 	if key in ["carbodymat","glassmat","mirrormat"]:
 		var paint := ShaderMaterial.new()
 		paint.shader = PAINT
+		paint.set_shader_parameter("glazing",key!="carbodymat")
 		paint.set_shader_parameter("lacquer",Color("e51b29" if key=="carbodymat" else "11151d"))
 		paint.set_shader_parameter("clearcoat",0.36 if key=="carbodymat" else 0.13)
 		if key=="carbodymat": paint.set_shader_parameter("color_presence",0.07)
@@ -89,14 +90,18 @@ func enable_dry_art()->void:
 			for i in part.mesh.get_surface_count():part.set_surface_override_material(i,rubber)
 	finishes["tiremat"]=rubber
 	if finishes.has("chrommat"):
-		finishes["chrommat"].albedo_color=Color("949ba5")
-		finishes["chrommat"].roughness=0.40
+		finishes["chrommat"].albedo_color=Color("74777c")
+		finishes["chrommat"].roughness=0.32
+		finishes["chrommat"].metallic=0.68
 
 
 func sync(car: Car, pulse: float) -> void:
 	super.sync(car,pulse)
 	if finishes.has("carbodymat"):
 		finishes["carbodymat"].set_shader_parameter("damage",car.damage)
+		if terrain_contact:
+			finishes["carbodymat"].set_shader_parameter("panel_wear",car.panel_wear)
+			finishes["carbodymat"].set_shader_parameter("body_inverse",chassis.global_transform.affine_inverse())
 		finishes["carbodymat"].set_shader_parameter("origin_xz",car.position)
 		finishes["carbodymat"].set_shader_parameter("facing",car.forward())
 	if finishes.has("redlamps"):

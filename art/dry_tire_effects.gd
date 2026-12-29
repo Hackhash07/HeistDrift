@@ -37,6 +37,8 @@ var debris:Array[Chip]=[]
 var marks:MultiMeshInstance3D
 var smoke_node:MultiMeshInstance3D
 var debris_node:MultiMeshInstance3D
+var brake_credit:=0.0
+var trail_time:=0.0
 var mark_cursor:=0
 var mark_count:=0
 var mark_total:=0
@@ -139,6 +141,8 @@ func configure_from_wheels(wheels:Array[Node3D])->void:
 func reset()->void:
 	smoke.clear();debris.clear();mark_records.clear()
 	last_contacts.clear();mark_anchors.clear()
+	brake_credit=0.0
+	trail_time=0.0
 	mark_cursor=0;mark_count=0;mark_total=0
 	emit_credit=0.0;debris_credit=0.0;last_intensity=0.0
 	rng.seed=91816
@@ -156,12 +160,14 @@ func tick(car:Car,dt:float,active:bool=true)->void:
 	# from a keyboard press or speed alone; non-dry mode is silent.
 	var e:Variant=car.get("rear_slip_energy")
 	var dry:bool=car.realistic_dry or car.arcade_dry_fx
-	tick_sample(car.position,car.heading,car.velocity,float(e) if e!=null else 0.0,dt,active and dry and not car.wet_road)
+	tick_sample(car.position,car.heading,car.velocity,float(e) if e!=null else 0.0,dt,active and dry and not car.wet_road,car.brake_scrub)
 
-func tick_sample(position:Vector2,heading:float,velocity:Vector2,energy:float,dt:float,active:bool=true)->void:
+func tick_sample(position:Vector2,heading:float,velocity:Vector2,energy:float,dt:float,active:bool=true,scrub:float=0.0)->void:
 	if dt<=0.0:return
 	dt=minf(dt,0.10)
 	advance_particles(dt)
+	trail_time+=dt
+	if mark_count>0:marks.multimesh.mesh.material.set_shader_parameter("trail_time",trail_time)
 	var rear:=contacts(position,heading)
 	var speed:=velocity.length()
 	var e:=clampf(energy,0.0,1.0) if active else 0.0
@@ -186,6 +192,14 @@ func tick_sample(position:Vector2,heading:float,velocity:Vector2,energy:float,dt
 			for i in chips:spawn_chip(rear[side],heading,velocity,side)
 	else:
 		emit_credit=0.0;debris_credit=0.0
+	# Hard braking flicks grit without pretending the tires are drifting.
+	if active and scrub>0.15 and heat<0.01:
+		brake_credit+=dt*scrub*18.0
+		if brake_credit>=1.0:
+			brake_credit-=1.0
+			var index:=rng.randi_range(0,1)
+			spawn_chip(rear[index],heading,velocity,index)
+	else:brake_credit=0.0
 	if wear>0.025:
 		if mark_anchors.is_empty():mark_anchors=rear.duplicate()
 		for side in 2:
@@ -280,7 +294,7 @@ func write_mark(a:Vector2,b:Vector2,width:float,wear:float)->void:
 		span=Vector3(delta.x,surface_height(b)-surface_height(a),delta.y).length()
 	var scale_value:=Vector3(span+0.006,1.0,width*lerpf(0.94,1.08,wear))
 	var pose:=Transform3D(frame*Basis.from_scale(scale_value),Vector3(mid.x,surface_height(mid)+(0.017 if terrain_contact else 0.012),mid.y))
-	var params:=Color(lerpf(0.21,0.77,wear),rng.randf(),0,1)
+	var params:=Color(lerpf(0.21,0.77,wear),rng.randf(),trail_time,1)
 	marks.multimesh.set_instance_transform(mark_cursor,pose)
 	marks.multimesh.set_instance_custom_data(mark_cursor,params)
 	var data:Dictionary={"pose":pose,"strength":params.r,"start":a,"end":b,"width":scale_value.z}

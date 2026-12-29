@@ -60,7 +60,7 @@ jobs:
           "$GODOT" --headless --path "$PROJECT" --editor --import 2>&1 | tee "$RUNNER_TEMP/import.log"
           if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/import.log"; then exit 1; fi
           # Game-specific gate in the very same isolated web-export source.
-          for suite in road_profile road_surface road_contact manual_steering plain_asphalt plain_front_waves plain_large_fleet chase_touch; do
+          for suite in rolling_dynamics approach road_profile road_surface road_contact manual_steering plain_asphalt plain_front_waves plain_large_fleet chase_touch; do
             "$GODOT" --headless --path "$PROJECT" --script "res://tests/$suite.gd" 2>&1 | tee "$RUNNER_TEMP/$suite.log"
             if grep -E 'SCRIPT ERROR:|^ERROR:|^FAIL ' "$RUNNER_TEMP/$suite.log"; then exit 1; fi
           done

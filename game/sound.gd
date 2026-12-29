@@ -10,6 +10,9 @@ const SOUND_SPEED := 343.0
 const SIREN_HEIGHT := 1.45
 var previous_hit := 0.0
 var gear := 0
+var shift_left:=0.0
+var siren_tones:Array[AudioStreamWAV]=[]
+const Profile=preload("res://game/road_profile.gd")
 var muted := false
 var voices: Array[AudioStreamPlayer] = []
 var siren_voices: Array[AudioStreamPlayer3D] = []
@@ -37,11 +40,11 @@ func build_spatial_sirens() -> void:
 	listener.top_level = true
 	add_child(listener)
 	listener.make_current()
-	var stream := waveform(2)
+	siren_tones=[waveform(2),waveform(8),waveform(9)]
 	for i in range(SIREN_VOICES):
 		var source := AudioStreamPlayer3D.new()
 		source.top_level = true
-		source.stream = stream
+		source.stream = siren_tones[i%3]
 		# Distance gain and Doppler are calculated from the actual vehicles;
 		# Godot handles stereo panning only, not a second attenuation curve.
 		source.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
@@ -74,7 +77,8 @@ func siren_sources(game: Run) -> Array[Dictionary]:
 		var listener_toward := clampf(game.player.velocity.dot(direction),-42.0,42.0)
 		var source_away := clampf(car.velocity.dot(direction),-42.0,42.0)
 		var pitch := clampf((SOUND_SPEED+listener_toward)/(SOUND_SPEED+source_away),0.86,1.14)
-		results.append({"unit":i,"position":Vector3(car.position.x,SIREN_HEIGHT,car.position.y),"distance":distance,"gain":gain,"pitch":pitch})
+		var altitude:=Profile.height(car.position) if game.plain_asphalt else 0.0
+		results.append({"unit":i,"position":Vector3(car.position.x,SIREN_HEIGHT+altitude,car.position.y),"distance":distance,"gain":gain,"pitch":pitch})
 	results.sort_custom(func(a,b): return a.distance < b.distance or (is_equal_approx(a.distance,b.distance) and a.unit < b.unit))
 	if results.size()>SIREN_VOICES: results.resize(SIREN_VOICES)
 	var gain_sum := 0.0
@@ -105,6 +109,7 @@ func sync_spatial_sirens(game: Run, dt: float, enabled: bool, target_budget: flo
 		var planar := Vector2(view_forward.x,view_forward.z)
 		if planar.length_squared()>0.04: forward=planar.normalized()
 	var position := Vector3(game.player.position.x,1.25,game.player.position.y)
+	if game.plain_asphalt:position.y+=Profile.height(game.player.position)
 	listener.global_transform = Transform3D(Basis.looking_at(Vector3(forward.x,0,forward.y)),position)
 	if not enabled:
 		clear_spatial_sirens()
@@ -144,6 +149,7 @@ func sync_spatial_sirens(game: Run, dt: float, enabled: bool, target_budget: flo
 		if slot<0: break
 		var voice := siren_voices[slot]
 		siren_unit[slot]=unit
+		voice.stream=siren_tones[unit%3]
 		voice.global_position=entry.position
 		voice.pitch_scale=entry.pitch
 		voice.volume_linear=0.0
@@ -181,11 +187,20 @@ func waveform(index: int) -> AudioStreamWAV:
 			2:
 				var sweep := TAU*724*t + 272*sin(PI*t)
 				sample = 0.59*sin(sweep)+0.13*sin(2*sweep)
+			8,9:
+				# Short yelp and slower alternating sweep. Whole cycles
+				# per two-second loop keep the transitions continuous.
+				var fast:=index==8
+				var sweep:=TAU*(846.0 if fast else 632.0)*t
+				sweep+=(54.0 if fast else 119.0)*sin(TAU*(3.5 if fast else 1.0)*t)
+				sample=0.49*sin(sweep)+0.088*sin(2.0*sweep)+0.045*sin(3.0*sweep)
 			3:
 				# Broad road hiss without the resonant skidding tone.
 				var noise := rng.randf_range(-1.0,1.0)
 				low += (noise-low)*0.12
-				sample = 0.62*(noise-low)+0.23*low
+				drop*=0.74
+				if noise>0.996:drop=0.53
+				sample = 0.42*(noise-low)+0.36*low+drop*noise
 			4:
 				# Exhaust pulses with uneven harmonics under throttle.
 				var pulse := sin(phase)+0.52*sin(phase*1.5)+0.32*sin(phase*3)
@@ -223,6 +238,8 @@ func mix_levels(game: Run) -> PackedFloat32Array:
 	var pace := clampf(speed/car.speed_limit(),0,1)
 	var slip := absf(car.forward().cross(car.velocity))
 	var skid := smoothstep(1.5,9.0,slip)*smoothstep(2.0,9.0,speed)
+	if car.rolling_dry:
+		skid=clampf(maxf(car.rear_slip_energy,skid*0.31)+0.30*car.brake_scrub,0.0,1.0)
 	var siren := 0.0
 	for source in siren_sources(game): siren += float(source.gain)
 	var levels:=PackedFloat32Array([0.088+pace*0.055,skid*0.15,siren,
@@ -240,16 +257,28 @@ func sync(game: Run, dt: float) -> void:
 	var active := game.started and not game.finished() and ambience
 	var speed := game.player.velocity.length()
 	var shift_spacing:=9.2 if game.player.sport else 10.5
+	if game!=previous_game:
+		gear=0
+		shift_left=0.0
+		previous_hit=0.0
+	var last_gear:=gear
 	var max_gear:=3 if game.player.sport else 2
 	if speed>float(gear+1)*shift_spacing and gear<max_gear: gear += 1
 	if speed<gear*shift_spacing-1.4 and gear>0: gear -= 1
+	shift_left=0.14 if gear>last_gear else maxf(0.0,shift_left-dt)
 	var rpm := 0.84+speed*0.117-gear*0.56+game.player.engine_load*0.17
+	if game.plain_asphalt:
+		rpm+=0.33*game.player.rear_slip_energy*game.player.engine_load
+		rpm-=0.11*sin(PI*shift_left/0.14)
 	var blend := 1.0-exp(-dt*8.0)
 	voices[0].pitch_scale = lerpf(voices[0].pitch_scale,rpm,blend)
 	voices[4].pitch_scale = voices[0].pitch_scale*0.997
 	voices[1].pitch_scale = 0.72+speed*0.019
 	voices[3].pitch_scale = 0.76+speed*0.015
 	var levels := mix_levels(game)
+	if game.plain_asphalt:
+		levels[4]*=1.0-0.65*sin(PI*shift_left/0.14)
+		levels[6]*=0.75
 	voices[6].pitch_scale=0.8+speed*0.014
 	voices[7].pitch_scale=1.0+speed*0.003
 	for i in [0,1,3,4,6,7]:
@@ -261,6 +290,7 @@ func sync(game: Run, dt: float) -> void:
 	if not active:
 		voices[5].stop()
 	elif game.player.impact>previous_hit+0.12:
+		voices[5].pitch_scale=1.19-0.36*game.player.impact
 		voices[5].volume_linear = levels[5]
 		voices[5].play()
 	previous_hit = game.player.impact
@@ -275,6 +305,7 @@ func shutdown() -> void:
 	for voice in siren_voices:
 		voice.stream=null
 	siren_voices.clear()
+	siren_tones.clear()
 	siren_unit.clear()
 	if is_instance_valid(listener): listener.clear_current()
 	previous_game=null

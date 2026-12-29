@@ -52,6 +52,7 @@ func _init(district := false, heist := false, hard := false, expanded := false, 
 	player.sport = metro and not heist and sport_dynamics
 	player.realistic_dry=false
 	player.arcade_dry_fx=plain_asphalt
+	player.rolling_dry=plain_asphalt
 	player.district = district
 	police.district = district
 	driver.district = district

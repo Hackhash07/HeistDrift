@@ -21,8 +21,12 @@ func run()->void:
 	if size!=Vector2(1920,1080) or not DisplayServer.window_is_focused() or not is_equal_approx(root.scaling_3d_scale,1.0):
 		printerr("INVALID 1080p benchmark: initial viewport/focus/scale mismatch")
 		await scene.shutdown(2);return
+	var stress:=OS.get_cmdline_user_args().has("--drift-stress")
+	var restarts:=0
+	var hits:=0
 	var times:=PackedFloat64Array()
 	var choice:=PI
+	var peak_draws:=0
 	var peak_smoke:=0
 	var max_marks:=0
 	var before:=Time.get_ticks_usec()
@@ -47,8 +51,10 @@ func run()->void:
 				if score>best:best=score;heading_choice=heading
 			choice=heading_choice
 		var steer:=clampf(wrapf(choice-g.player.heading,-PI,PI)*3.0,-1.0,1.0)
-		scene.step_simulation(1.0 if g.player.velocity.length()<28.0 else 0.0,steer,false,DT)
-		scene.update_camera(0.13)
+		var drift:=stress and tick%236>=163 and tick%236<201
+		if drift:steer=1.0 if tick%472<236 else -1.0
+		scene.step_simulation(1.0 if drift or g.player.velocity.length()<28.0 else 0.0,steer,drift,DT)
+		scene._process(DT)
 		peak_smoke=maxi(peak_smoke,scene.dry_fx.smoke.size())
 		max_marks=maxi(max_marks,scene.dry_fx.mark_count)
 		await process_frame
@@ -58,10 +64,18 @@ func run()->void:
 		if interruptions or not DisplayServer.window_is_focused() or root.get_texture().get_size()!=size or not is_equal_approx(root.scaling_3d_scale,1.0):
 			printerr("INVALID 1080p benchmark: lost focus, size or scale at frame ",times.size())
 			await scene.shutdown(2);return
-		if g.finished():break
+		peak_draws=maxi(peak_draws,int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+		if g.finished():
+			if not stress:break
+			restarts+=1
+			hits+=g.squad.damaging_hits
+			scene.reset()
 	measuring=false
 	var elapsed:=scene.game.elapsed
-	if elapsed<59.9 or scene.game.finished():
+	if stress:
+		elapsed=times.size()*DT
+		print("Stress restarts ",restarts," hits ",hits+scene.game.squad.damaging_hits)
+	if elapsed<59.9 or scene.game.finished() or (stress and peak_smoke==0):
 		printerr("INVALID full benchmark: chase ended at ",elapsed,"s / ",times.size()," frames")
 		await scene.shutdown(2);return
 	var total:=0.0
@@ -71,5 +85,6 @@ func run()->void:
 	times.sort()
 	var n:=times.size()
 	print("VALID 1080p simulation ",elapsed,"s frames ",n," FPS ",n*1000.0/total," focus losses ",interruptions," peak smoke ",peak_smoke," peak marks ",max_marks)
+	print("Peak draw calls ",peak_draws," damage ",scene.game.squad.police_damage," active ",scene.game.squad.count_active())
 	print("Frame ms mean ",total/n," median ",times[n>>1]," p95 ",times[ceili(n*0.95)-1]," p99 ",times[ceili(n*0.99)-1]," max ",times[-1]," >33.33ms ",slow)
 	await scene.shutdown()

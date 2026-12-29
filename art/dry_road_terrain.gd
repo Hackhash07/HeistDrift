@@ -361,7 +361,7 @@ func scatter_debris(key:Vector2i,detail:bool)->Array[Dictionary]:
 		# Slightly sink the angular bottom into the road; nothing floats,
 		# and these small visual chips don't affect arcade collision.
 		var pose:=Transform3D(basis,Vector3(point.x,Profile.height(world)-0.006,point.y))
-		var tint:=rng.randf_range(0.25,0.52)
+		var tint:=rng.randf_range(0.024,0.135)
 		var color:=Color(tint,tint*rng.randf_range(0.93,1.04),tint*rng.randf_range(0.88,1.03),1.0)
 		items.append({"world":world,"pose":pose,"extent":extent,"height":height,"color":color,"variant":i%2})
 	return items

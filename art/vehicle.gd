@@ -14,7 +14,10 @@ var stops := Node3D.new()
 var cargo := Node3D.new()
 var blue: OmniLight3D
 var red: OmniLight3D
+var previous_heading := 0.0
 var previous := Vector2.ZERO
+var bar_blue:StandardMaterial3D
+var bar_red:StandardMaterial3D
 var body_finish: ShaderMaterial
 # Optional visual contact only; the authoritative car remains 2D.
 var terrain_contact:=false
@@ -138,6 +141,8 @@ func build(is_police: bool) -> void:
 		b.box(Vector3(-0.19,1.68,0),Vector3(0.369,0.11,1.52),DARK)
 		b.box(Vector3(-0.19,1.787,-0.36),Vector3(0.31,0.11,0.71),"0955ff",3.1)
 		b.box(Vector3(-0.19,1.787,0.36),Vector3(0.31,0.11,0.71),"ff143c",3.1)
+		bar_blue=b.materials["0955ff"+str(3.1)]
+		bar_red=b.materials["ff143c"+str(3.1)]
 		blue = beacon(-0.65,"186cff")
 		red = beacon(0.65,"ff1642")
 		var hood := Label3D.new()
@@ -156,6 +161,19 @@ func build(is_police: bool) -> void:
 	badge("HD  077",Vector3(-2.468,0.551,0),0,0.00179,"131625")
 	brakes.build(stops)
 	b.build(chassis)
+
+
+# Retain silhouette, livery, brake lamps and light bar at distance.
+# Cull separate spokes, hub details, small text and exhaust meshes.
+func configure_distance_detail()->void:
+	for wheel in wheels:
+		var pieces:=wheel.get_child(0).get_children()
+		for i in range(1,pieces.size()):
+			pieces[i].visibility_range_end=55.0
+			pieces[i].visibility_range_end_margin=4.0
+	for part in chassis.get_children():
+		if part is Label3D or (part is MeshInstance3D and part.mesh is CylinderMesh):
+			part.visibility_range_end=65.0
 
 
 func build_case() -> void:
@@ -252,6 +270,8 @@ func ensure_wheel_anchors()->void:
 func sync_ground_pose(car:Car, animate_wheels:bool=false)->void:
 	ensure_wheel_anchors()
 	var travel:=(car.position-previous).dot(car.forward())
+	var heading_step := wrapf(car.heading-previous_heading,-PI,PI)
+	previous_heading=car.heading
 	previous=car.position
 	var center_h:=RoadProfile.height(car.position) if terrain_contact else 0.0
 	position=Vector3(car.position.x,center_h,car.position.y)
@@ -290,7 +310,16 @@ func sync_ground_pose(car:Car, animate_wheels:bool=false)->void:
 		plane_y=0.0
 		for i in wheel_anchors.size():plane_y+=heights[i]-chassis_grade.dot(wheel_anchors[i])
 		plane_y/=float(wheel_anchors.size())
-	chassis.position.y=car.compression+plane_y-center_h
+	var heave:=car.compression
+	if terrain_contact and blue==null:
+		# Limit inward suspension travel at the most loaded wheel. Full
+		# arcade roll used to push the tire right through the rear fender.
+		var load:=absf(dyn_pitch)*1.62+absf(dyn_roll)*0.96
+		var travel_scale:=minf(1.0,(0.042+minf(0.0,heave))/maxf(0.001,load))
+		dyn_pitch*=travel_scale
+		dyn_roll*=travel_scale
+		heave+=0.029
+	chassis.position.y=heave+plane_y-center_h
 	if terrain_contact:
 		chassis.basis=ground_basis(chassis_grade)*Basis.from_euler(Vector3(dyn_roll,0.0,dyn_pitch))
 	else:
@@ -310,7 +339,10 @@ func sync_ground_pose(car:Car, animate_wheels:bool=false)->void:
 		var front:=anchor.x>0.0
 		if animate_wheels and absf(travel)<2.0:
 			var spin:=car.wheel_spin_ratio if (car.realistic_dry or car.arcade_dry_fx) and not front else 1.0
-			wheel.get_child(0).rotation.z-=travel/radius*spin
+			var distance:=travel
+			if terrain_contact and absf(heading_step)<0.20:
+				distance-=heading_step*anchor.y
+			wheel.get_child(0).rotation.z-=distance/radius*spin
 		var side:=signf(anchor.y)
 		var yaw:=atan2(base*tan(steer),base-anchor.y*tan(steer)) if front else 0.0
 		var camber:=-side*0.016+load_y*0.021+sin(yaw)*0.085
@@ -334,5 +366,8 @@ func sync(car: Car, pulse: float) -> void:
 		body_finish.set_shader_parameter("origin_xz",car.position)
 		body_finish.set_shader_parameter("facing",car.forward())
 	if blue!=null:
+		if terrain_contact:
+			bar_red.emission_energy_multiplier=0.12+4.0*smoothstep(0.52,0.82,pulse)
+			bar_blue.emission_energy_multiplier=0.12+4.0*smoothstep(0.52,0.82,1.0-pulse)
 		blue.light_energy=(1.0-pulse)*1.6
 		red.light_energy=pulse*1.6

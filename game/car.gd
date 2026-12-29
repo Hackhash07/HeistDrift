@@ -14,6 +14,9 @@ var sport := false
 var realistic_dry := false
 # Purely visual slip signal for the restored arcade handling.
 var arcade_dry_fx := false
+var rolling_dry := false
+var brake_scrub := 0.0
+const Profile=preload("res://game/road_profile.gd")
 var rear_slip_energy := 0.0
 var front_slip_energy := 0.0
 var front_slip_angle := 0.0
@@ -68,6 +71,17 @@ var position := Vector2.ZERO
 var velocity := Vector2.ZERO
 var heading := 0.0
 var damage := 0.0
+# Front, rear, left, right. Only scored impacts populate these channels.
+var panel_wear := Vector4.ZERO
+
+func score_panel(offset:Vector2,amount:float)->void:
+	var nose:=forward()
+	var index:=0 if nose.dot(offset)>0 else 1
+	if absf(nose.cross(offset))>absf(nose.dot(offset))*0.72:
+		index=2 if nose.cross(offset)<0 else 3
+	panel_wear[index]=minf(1.0,panel_wear[index]+amount*2.7)
+
+
 var compression := 0.0
 var spring_speed := 0.0
 var impact := 0.0
@@ -132,6 +146,14 @@ func drive(throttle: float, turn: float, brake: bool, dt: float) -> void:
 		var demand := clampf(absf(throttle)*(0.6 if braking else 0.37)+(0.55 if handbrake else 0.0),0.0,0.93)
 		relaxation *= surface_grip*sqrt(1.0-demand*demand)
 		slip_limit *= 1.0+(1.0-surface_grip)*0.68
+	# Service braking spends part of the lateral force budget. Keep
+	# unbraked throttle and steering identical to the arcade reference.
+	var service := rolling_dry and throttle*longitudinal < -0.5
+	var corner_demand := smoothstep(0.025,0.26,absf(angle))*smoothstep(2,14,speed)
+	if service:
+		relaxation *= sqrt(1.0-0.54*absf(throttle))
+	elif rolling_dry and handbrake:
+		relaxation *= 0.94
 	var residual := clampf(angle * exp(-dt*relaxation), -slip_limit, slip_limit)
 	sliding = absf(residual) > 0.11 and (grip < 0.86 or (wet_road and absf(residual)>0.20)) and speed > 5.0
 	var signed_speed := speed * sign_drive
@@ -142,6 +164,8 @@ func drive(throttle: float, turn: float, brake: bool, dt: float) -> void:
 		var target := speed_limit() if throttle > 0.0 else (-10.5 if sport else -9.0)
 		var power := (14.5-6.2*pow(clampf(speed/SPORT_SPEED,0,1),2.0)) if sport else (11.5-5.0*pow(speed/MAX_SPEED,2.0))
 		var accel := (19.5 if sport else 15.5) if throttle*signed_speed<0.0 else power
+		if service:
+			accel *= 0.74*sqrt(1.0-0.48*corner_demand*corner_demand)
 		if wet_road: accel *= surface_grip
 		if handbrake and throttle > 0.0:
 			accel *= 0.34
@@ -157,6 +181,8 @@ func drive(throttle: float, turn: float, brake: bool, dt: float) -> void:
 	# Visual-only energy derived from the real velocity and actual sliding
 	# state of the original arcade model. No forces, steering or grip change.
 	if arcade_dry_fx:
+		var decel := (speed-velocity.length())/dt
+		brake_scrub = smoothstep(7.0,15.0,decel)*smoothstep(4.0,18.0,speed) if service else 0.0
 		var lateral_speed:=absf(forward().cross(velocity))
 		var visual_slip:=smoothstep(1.4,8.5,lateral_speed)*smoothstep(0.08,0.30,absf(residual)) if sliding else 0.0
 		rear_slip_energy=lerpf(rear_slip_energy,visual_slip,1.0-exp(-dt*10.0))
@@ -295,7 +321,14 @@ func advance(dt: float) -> void:
 	var local_road := (position+Vector2.ONE*36).posmod(72.0)-Vector2.ONE*36
 	var seam := absf(minf(absf(local_road.x),absf(local_road.y))-22.0)
 	var bump := 0.0 if Block.unbounded else (1.0-smoothstep(0.0,0.9,seam))*smoothstep(1.0,12.0,velocity.length())
-	spring_speed += (((0.058 if sport else 0.042)*bump-compression)*275.0-16.0*spring_speed)*dt
+	var heave := (0.058 if sport else 0.042)*bump
+	if rolling_dry:
+		# Vertical acceleration of the contact plane at current speed.
+		# Crest unloads the springs, concave dip compresses them.
+		var offset := velocity*0.05
+		var rise := Profile.height(position+offset)+Profile.height(position-offset)-2.0*Profile.height(position)
+		heave = clampf(-rise/(0.05*0.05*295.0),-0.030,0.035)
+	spring_speed += ((heave-compression)*275.0-16.0*spring_speed)*dt
 	compression = clampf(compression+spring_speed*dt,-0.05 if sport else -0.04,0.08 if sport else 0.06)
 	if sport:
 		# Two damped chassis axes driven by actual measured acceleration,

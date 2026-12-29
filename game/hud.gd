@@ -94,10 +94,17 @@ func _draw() -> void:
 		label(748,102,"SESSION BEST   %.1f s" % maxf(game.elapsed,best_survival),18,MUTED,HORIZONTAL_ALIGNMENT_CENTER,424)
 		if game.damage_capture:
 			var district:=DistrictLayout.district(Vector2i((game.player.position/72.0).round()))
-			label(748,130,"OPEN ASPHALT" if game.plain_asphalt else ("GOLDEN HIGHWAY" if game.road_only else DISTRICT_NAMES[district]),18,CYAN,HORIZONTAL_ALIGNMENT_CENTER,424)
+			var crossing_text:="OPEN ASPHALT"
+			if game.plain_asphalt:
+				var cross:=game.squad.crossing
+				if cross.dodges>0:crossing_text="CLEAN DODGES   %d"%cross.dodges
+				match cross.cue(game.elapsed):
+					"SWERVE":crossing_text="INTERCEPT   /   CHANGE LINE"
+					"EVADED":crossing_text="EVADED   +1"
+			label(748,130,crossing_text if game.plain_asphalt else ("GOLDEN HIGHWAY" if game.road_only else DISTRICT_NAMES[district]),18,CYAN,HORIZONTAL_ALIGNMENT_CENTER,424)
 	if game.damage_capture:
 		fill=game.squad.police_damage
-		var damage_pct:=clampf(fill*100.0,0.0,100.0)
+		var damage_pct:=100.0 if fill>=1.0 else minf(99.9,fill*100.0)
 		tint=RED if fill>=0.75 else GOLD if fill>=0.35 else CYAN
 		title="VEHICLE DISABLED" if game.finished() else ("CRITICAL DAMAGE" if fill>=0.75 else ("POLICE SEARCHING" if p.state==Pursuit.LOST else "POLICE PURSUIT"))
 		hint="POLICE DAMAGE    %.1f / 100" % damage_pct
@@ -188,11 +195,13 @@ func _draw() -> void:
 			var stats:=mobile_metrics(game)
 			var caption:="NEAREST CRUISER  %d m" % roundi(stats.nearest) if is_finite(stats.nearest) else "NO MOBILE CRUISER"
 			if stats.nearby>0: caption="%d NEARBY  /  CLOSEST %d m" % [stats.nearby,roundi(stats.nearest)]
-			label(745,1016,caption,22,tint,HORIZONTAL_ALIGNMENT_CENTER,430)
+			var threat:=incoming(game)
+			if not threat.is_empty():caption="INCOMING  ·  "+threat
+			label(745,1016,caption,22,GOLD if not threat.is_empty() else tint,HORIZONTAL_ALIGNMENT_CENTER,430)
 		else:
 			var gap:=roundi(game.nearest_gap())
 			label(745,1016,("%d/%d DISPATCHED  /  NEAR %02d m" % [game.squad.count_active(),game.squad.cars.size(),gap]) if game.hard_mode else ("CRUISER     %02d m" % gap),22,tint,HORIZONTAL_ALIGNMENT_CENTER,430)
-	if game.hard_mode and not overview and not game.finished():
+	if game.hard_mode and not overview and not game.finished() and game.drift_chain<=0.0:
 		label(67,902,"DRY ASPHALT" if game.road_only else ("WET %d%% · %s" % [roundi(game.player.surface_grip*100.0),game.player.surface_name]) if game.metro else ("WET GRIP  %d%%" % roundi(game.player.surface_grip*100.0)),16,Color("81bce9"))
 	if game.started and not overview and not game.finished():
 		var score := roundi(game.drift_points)
@@ -285,7 +294,7 @@ func mobile_radar(rect:Rect2,u:float)->void:
 	draw_line(center-Vector2(radius,0),center+Vector2(radius,0),Color("2d4555"),1.0,true)
 	mobile_text(Vector2(center.x,rect.position.y+12*u),"RADAR",11,u,MUTED,1)
 	var forward:=game.player.forward()
-	var right:=forward.orthogonal()
+	var right:=forward.rotated(PI*0.5)
 	var cars:Array=game.squad.cars if game.squad!=null else [game.police]
 	var edges:Array[Dictionary]=[]
 	if game.stage==Run.HUNT:
@@ -299,6 +308,8 @@ func mobile_radar(rect:Rect2,u:float)->void:
 			if radial.length()<=200.0:
 				var at:=center+radial*(radius/200.0)
 				draw_circle(at,2.8*u,color)
+				if game.plain_asphalt and i==game.squad.crossing.unit:
+					draw_circle(at,6*u,GOLD,false,1.5,true)
 			elif radial.length()<430.0:
 				edges.append({"radial":radial,"distance":radial.length_squared(),"color":color})
 		edges.sort_custom(func(a,b):return a.distance<b.distance)
@@ -322,7 +333,7 @@ func draw_mobile()->void:
 	var right:=top.end.x-10*u
 	var y:=top.position.y
 	mobile_text(Vector2(left,y+15*u),"DAMAGE",11,u,MUTED)
-	mobile_text(Vector2(left,y+36*u),"%d / 100"%roundi(damage*100.0),18,u,damage_color)
+	mobile_text(Vector2(left,y+36*u),"%d / 100"%floori(damage*100.0),18,u,damage_color)
 	var track:=Rect2(left,y+43*u,86*u,6*u)
 	draw_rect(track,Color("2c4153"));draw_rect(Rect2(track.position,Vector2(track.size.x*damage,track.size.y)),damage_color)
 	mobile_text(Vector2(center,y+15*u),"SURVIVED",11,u,MUTED,1)
@@ -338,7 +349,14 @@ func draw_mobile()->void:
 	var status_color:=RED if game.finished() else GOLD if p.state==Pursuit.LOST else CYAN
 	mobile_card(status,status_color)
 	var title:="CAUGHT" if game.finished() and p.state==Pursuit.CAUGHT else ("ESCAPED" if game.finished() else ("SEARCHING" if p.state==Pursuit.LOST else "PURSUIT"))
-	mobile_text(Vector2(status.get_center().x,status.position.y+19*u),title,12,u,status_color,1)
+	var threat:=incoming(game)
+	if game.plain_asphalt and not game.squad.crossing.cue(game.elapsed).is_empty():
+		title=game.squad.crossing.cue(game.elapsed)
+		status_color=GOLD if title=="SWERVE" else CYAN
+	elif not threat.is_empty():
+		title="! "+threat
+		status_color=GOLD
+	mobile_text(Vector2(status.get_center().x,status.position.y+19*u),"HOLD GO" if not game.started and portrait else title,12,u,status_color,1)
 	mobile_text(Vector2(status.get_center().x,status.position.y+42*u),"%dm"%roundi(stats.nearest) if is_finite(stats.nearest) else "—",21,u,ICE,1)
 	mobile_text(Vector2(status.get_center().x,status.position.y+62*u),"CLOSEST",11,u,MUTED,1)
 	mobile_text(Vector2(status.get_center().x,status.position.y+84*u),"%d TRACKING"%game.squad.seen_count if game.squad!=null else "PRIMARY",11,u,GOLD,1)
@@ -352,7 +370,7 @@ func draw_mobile()->void:
 	mobile_text(Vector2(pressure.position.x+8*u,pressure.position.y+42*u),"%d NEARBY"%stats.nearby,12,u,CYAN)
 	mobile_text(Vector2(pressure.position.x+8*u,pressure.position.y+63*u),"%d CLOSING"%stats.closing,12,u,GOLD)
 	mobile_text(Vector2(pressure.position.x+8*u,pressure.position.y+84*u),"%d AHEAD"%stats.ahead,12,u,RED)
-	if not game.started and not game.finished():
+	if not portrait and not game.started and not game.finished():
 		var message:=Rect2(size.x*0.25,size.y*(0.34 if portrait else 0.46),size.x*0.50,38*u)
 		mobile_card(message,CYAN)
 		mobile_text(Vector2(message.get_center().x,message.position.y+24*u),"HOLD GO TO START",13,u,ICE,1)
@@ -366,6 +384,30 @@ func draw_mobile()->void:
 
 # Truthful spatial indicators; no claim that a dispatched or distant unit
 # is actually visible. Approach count is physical relative closing speed.
+# Estimate time and separation at closest approach. The label describes
+# where the threat comes from relative to the nose, never a steering order.
+static func incoming(g:Run)->String:
+	if not g.plain_asphalt or not g.started or g.finished():return ""
+	var soonest:=1.75
+	var bearing:=""
+	var nose:=g.player.forward()
+	for i in g.squad.mobile_count:
+		if not g.squad.active[i]:continue
+		var unit:=g.squad.cars[i]
+		var delta:=unit.position-g.player.position
+		var closing:=g.player.velocity-unit.velocity
+		if closing.length_squared()<49.0:continue
+		var t:=delta.dot(closing)/closing.length_squared()
+		if t<=0.0 or t>=soonest or (delta-closing*t).length_squared()>12.25:continue
+		soonest=t
+		var axis:=delta.normalized()
+		if absf(nose.cross(axis))>0.44:
+			bearing="LEFT" if nose.cross(axis)<0 else "RIGHT"
+		else:
+			bearing="FRONT" if nose.dot(axis)>0 else "REAR"
+	return bearing
+
+
 static func mobile_metrics(g:Run) -> Dictionary:
 	var nearest:=INF
 	var nearby:=0
@@ -613,6 +655,8 @@ func metro_map(center: Vector2, full: bool) -> void:
 			var opposing:=is_oncoming(game,i) if game.metro else false
 			var color:=GOLD if game.metro and i>=fleet_mobile_count(game) else (Color("ff894d") if opposing else (CYAN if game.metro and game.squad.intercepting[i] else RED))
 			if frame.grow(-8).has_point(at):
+				if game.plain_asphalt and i==game.squad.crossing.unit:
+					draw_circle(at,11,GOLD,false,2.0,true)
 				if opposing:
 					var nose:Vector2=cars[i].forward()
 					draw_colored_polygon(PackedVector2Array([at+nose*7.0,at-nose*4.0+nose.orthogonal()*4.0,at-nose*4.0-nose.orthogonal()*4.0]),color)

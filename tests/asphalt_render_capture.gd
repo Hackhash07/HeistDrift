@@ -68,4 +68,36 @@ func run()->void:
 		scene.camera.look_at(p,Vector3.UP)
 		scene.camera.fov=53.0
 		await snap("06-track-close")
+	scene.reset()
+	for tick in 300:
+		var steer:=1.0 if tick>=147 and tick<163 else -1.0 if tick>=163 and tick<179 else 0.0
+		scene.step_simulation(1,steer,false,DT)
+		scene.update_camera(0.13)
+		if tick==137:await snap("09-warning")
+	if scene.game.squad.crossing.dodges<1:failures+=1
+	await snap("10-dodge")
+	scene.reset()
+	var hit:=false
+	for tick in 2400:
+		var player:=scene.game.player
+		var brake:=player.velocity.length()>1.0 and player.velocity.dot(player.forward())>0.0
+		scene.step_simulation(1.0 if tick<150 else (-1.0 if brake else 0.0),0.0,false,DT)
+		scene.update_camera(0.13)
+		if tick%12==0:await process_frame
+		if not hit and scene.game.squad.police_damage>0.05:
+			await snap("07-impact")
+			hit=true
+		if scene.game.finished():break
+	print("Rendered damage end ",scene.game.squad.police_damage," hits ",scene.game.squad.damaging_hits," elapsed ",scene.game.elapsed)
+	if not hit or not scene.game.finished() or scene.game.squad.police_damage<1.0:failures+=1
+	await snap("08-caught")
+	scene.reset()
+	if scene.game.started or scene.game.squad.police_damage>0.0:failures+=1
+	root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
+	for phone in [Vector2i(320,568),Vector2i(360,800),Vector2i(390,844)]:
+		root.size=phone
+		for n in 4:await process_frame
+		scene.refresh_touch_layout()
+		scene.update_camera(1.0)
+		await snap("portrait-%d"%phone.x)
 	await scene.shutdown(failures)

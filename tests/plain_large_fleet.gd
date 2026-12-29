@@ -20,6 +20,18 @@ func _initialize()->void:
 	for variant in [0,1,2]:
 		var old:=trial(variant,false)
 		var current:=trial(variant,true)
+		# Preserve the original 60+ second wave checks on the prior
+		# policy. A locked crossing can now end a straight run sooner.
+		var live:=trial(variant,true,true)
+		print("Live line intercept ",variant," ",live)
+		check(live.moving==36 and live.safe and live.genuine and live.first_hit>3.0,"live physical participants and bounded contacts")
+		check(live.near_max>=25 and live.front_max>=2 and live.front_units>old.front_units and live.flank_units>=6 and live.rear_units>=6,"live pressure from several directions")
+		check(live.front_events/live.elapsed>old.front_events/old.elapsed and live.front_gap<40.0,"live encounter rate per second of survival")
+		for j in 3:
+			if live.elapsed>=30.0*j+8.0:check(live.windows[j]>0,"live recurring fronts in occupied interval")
+		if variant==0:check(live.captured and live.elapsed>20 and live.elapsed<current.elapsed,"straight driving now punished sooner")
+		elif variant==1:check(live.elapsed>=60 and live.player_travel>1200,"turns extend survival")
+		else:check(live.elapsed>119 and live.damage<1.0,"reactive survival")
 		print("Large fleet variant ",variant," old ",old)
 		print("Large fleet variant ",variant," new ",current)
 		check(current.safe and current.fleet==Squad.PLAIN_MOBILE and current.total==Squad.PLAIN_MOBILE and current.fixed==11,"actual 36 mobile identities, no parked, eleven initial forward assignments, safe physical transitions")
@@ -39,8 +51,9 @@ func _initialize()->void:
 	print(checks," large fleet checks; ",failures," failed")
 	quit(1 if failures else 0)
 
-func trial(variant:int,enlarged:bool)->Dictionary:
+func trial(variant:int,enlarged:bool,locked:=false)->Dictionary:
 	var g:=Run.new(true,false,true,true,true,true,true,true)
+	g.squad.line_intercepts=locked
 	if not enlarged:
 		g.squad.expanded_plain_fleet=false
 		g.squad.start_chase(g.player.position,g.player.forward(),true,true)

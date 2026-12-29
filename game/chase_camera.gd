@@ -150,6 +150,8 @@ func follow(car: Car, overview: bool, t: float, gap: float, ready_view: bool, ca
 	var ahead := Vector2.from_angle(heading)
 	var back := -ahead
 	var span := (4.65+1.05*pace+0.43*absf(corner)+0.18*pitch_load) if close_view else ((5.38+1.25*pace+0.50*absf(corner)+0.24*pitch_load) if car.sport and not captured else (5.92+0.82*pace+0.38*absf(corner)+0.15*pitch_load))
+	if terrain_contact and close_view:
+		span+=0.52+0.30*absf(slip)
 	var clearance := safe_ray(pivot,back,span,CAMERA_MARGIN,car.district)
 	# Never damp past clearance when a turn or collision reduces the arm.
 	arm=clampf(minf(clearance,lerpf(arm,span,t*0.7)),0.0,span)
@@ -162,6 +164,10 @@ func follow(car: Car, overview: bool, t: float, gap: float, ready_view: bool, ca
 	var close_height:=0.30 if ready_view else lerpf(0.45,0.88,pace)
 	var look_len := safe_ray(pivot,ahead,lerpf(close_look if close_view else 5.0+3.4*pace,1.9,tight),AIM_MARGIN,car.district)
 	var look := ground_point(pivot+ahead*look_len,close_height if close_view else 0.94)
+	if terrain_contact and driving:
+		# Short damped recoil, deterministic and independent of frame rate.
+		position.y+=0.038*car.impact*car.impact*sin(27.0*car.impact)
+		look.y-=0.15+0.10*pace
 	safe_look(look,axis)
 	if driving:
 		rotate_object_local(Vector3.BACK,corner*(0.026 if car.sport else 0.014))

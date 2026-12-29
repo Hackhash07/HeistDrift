@@ -62,6 +62,8 @@ const WAVE_GAP := 3.5
 const WAVE_SOURCE_MIN := 245.0
 const WAVE_DEST_MIN := 190.0
 var opposing_waves := true
+var line_intercepts:=true
+var crossing:=preload("res://ai/line_intercept.gd").new()
 var wave_at := 3.0
 var wave_serial := 0
 var wave_active: Array[bool] = []
@@ -761,6 +763,16 @@ func realign_plain_wave(index:int, sample:Vector2, motion:Vector2, radio:bool) -
 	wave_adjust_radio[index]=radio
 	drivers[index].refresh=0.0
 
+# Escalate the cadence of distant reinforcements for long survivors.
+# A heavily damaged car gets the opening cadence. Distance, observation,
+# spacing, maximum coverage and collision budgets are unchanged.
+func wave_interval()->float:
+	if not plain_asphalt or not plain_front_waves:return WAVE_GAP
+	if mobile_count<=MOBILE:return 2.5
+	var pressure:=smoothstep(42.0,90.0,elapsed)*(1.0-smoothstep(0.45,0.75,police_damage))
+	return lerpf(2.0,1.72,pressure)
+
+
 func wave_step(player: Car) -> void:
 	if not damage_capture or not endless or not pressure_director or not opposing_waves:return
 	var travel:=player.velocity.normalized() if player.velocity.length()>7.0 else player.forward()
@@ -815,7 +827,7 @@ func wave_step(player: Car) -> void:
 		forward_dispatches.append({"unit":index,"time":elapsed,"from":car.position,"to":pos,"kind":pose.kind,"attempt":attempt,"player_position":player.position,"sector":anchor,"sequence":wave_serial,"direction":direction,"pressure":true,"wave":true,"front_coverage":wave_coverage})
 		if forward_dispatches.size()>128:forward_dispatches.pop_front()
 		wave_serial+=1
-		wave_at=elapsed+((2.0 if mobile_count>MOBILE else 2.5) if plain_asphalt and plain_front_waves else WAVE_GAP)
+		wave_at=elapsed+wave_interval()
 		pressure_at=maxf(pressure_at,elapsed+1.25)
 		dispatch_unit_at[index]=elapsed
 		car.position=pos
@@ -893,6 +905,7 @@ func friendly_limit(index: int) -> float:
 func collide_player(index: int, player: Car) -> void:
 	if not active[index]: return
 	var closing := player.separate(cars[index])
+	if plain_asphalt and damage_capture:player.damage=police_damage
 	if not damage_capture or police_damage>=DAMAGE_CAP or closing<=DAMAGE_MIN_CLOSING: return
 	if elapsed-last_damage_at[index]<DAMAGE_COOLDOWN or damage_budget<0.004: return
 	# Mild scrapes are small, hard impacts are substantial but limited.
@@ -912,7 +925,11 @@ func collide_player(index: int, player: Car) -> void:
 	damaging_hits+=1
 	# Body scars also reflect pursuit damage. Other impacts may scar the
 	# body but never add to the police-only arrest meter.
-	player.damage=maxf(player.damage,police_damage)
+	if plain_asphalt:
+		player.score_panel(cars[index].position-player.position,added)
+		player.damage=police_damage
+	else:
+		player.damage=maxf(player.damage,police_damage)
 
 func step(player: Car, dt: float) -> void:
 	elapsed += dt
@@ -929,6 +946,7 @@ func step(player: Car, dt: float) -> void:
 	else:dispatch_forward(player)
 	seen_count = 0
 	var caught := false
+	crossing.resolve(player,elapsed,damaging_hits)
 	var contact := 0.0
 	var any_sweep := false
 	for i in cars.size():
@@ -1039,6 +1057,13 @@ func step(player: Car, dt: float) -> void:
 			report=wave_lane_target(i)
 			intercepting[i]=true
 			intercept_targets[i]=report
+		if line_intercepts and plain_asphalt and mobile_count>MOBILE and wave_active[i]:
+			if eye.state==Pursuit.CHASING and crossing.consider(i,unit,eye,elapsed):
+				crossing.start_hits=damaging_hits
+				drivers[i].refresh=0.0
+			if i==crossing.unit:
+				report=crossing.target
+				intercept_targets[i]=report
 		drivers[i].team_speed_limit = friendly_limit(i)
 		yielding[i] = drivers[i].team_speed_limit < drivers[i].cruise
 		drivers[i].drive(unit,report,dt)
@@ -1048,6 +1073,8 @@ func step(player: Car, dt: float) -> void:
 		if active[i]:
 			for j in range(i+1,cars.size()):
 				if active[j] and cars[i].position.distance_squared_to(cars[j].position)<(OVERLAP_REACH_SQ if metro else 25.0): cars[i].separate(cars[j])
+	if plain_asphalt and mobile_count>MOBILE:
+		crossing.observe(latest_velocity if seen_count>0 else Vector2.ZERO,dt)
 	if seen_count>0 and pending_at == -INF:
 		pending_at = elapsed
 		pending_report = team.last_seen

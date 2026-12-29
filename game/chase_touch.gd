@@ -39,6 +39,10 @@ static func layout(view:Vector2)->Dictionary:
 	var utility_height:=maxf(48.0,42.0*u)
 	result["restart"]=Rect2(margin,utility_y,utility_width,utility_height)
 	result["mute"]=Rect2(view.x-margin-utility_width,utility_y,utility_width,utility_height)
+	if portrait:
+		for action in ["restart","mute"]:
+			var key:String="left" if action=="restart" else "right"
+			result[action]=Rect2(result[key].position.x,y-gap-utility_height,side,utility_height)
 	return result
 
 func _ready()->void:

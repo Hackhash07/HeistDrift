@@ -136,7 +136,7 @@ func _draw() -> void:
 		panel(748,40,424,104 if game.damage_capture else 76,CYAN)
 		if game.rival!=null:
 			label(748,73,"BLUE FERRARI  %dm"%roundi(game.rival.gap(game.player)),27,RIVAL_TINT,HORIZONTAL_ALIGNMENT_CENTER,424)
-			var target_status:="%.1fs  •  %s"%[game.elapsed,rival_bearing(game)]
+			var target_status:="%d km/h  ·  %s  ·  %.1fs"%[roundi(game.rival.car.velocity.length()*3.6),rival_bearing(game),game.elapsed]
 			if game.rival.lock_time>0.0:target_status="CATCHING  %d%%"%roundi(game.rival.progress()*100.0)
 			label(748,102,target_status,18,ICE,HORIZONTAL_ALIGNMENT_CENTER,424)
 		else:

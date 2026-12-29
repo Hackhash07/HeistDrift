@@ -2,7 +2,7 @@ extends RefCounted
 # Fictional arcade pursuit target. Same exact Car dynamics as the player;
 # only the controller and paint differ. Never passed to the police AI.
 const Car=preload("res://game/car.gd")
-const START_GAP:=44.0
+const START_GAP:=60.0
 const CATCH_RADIUS:=7.0
 const CATCH_HOLD:=0.65
 var car:=Car.new()
@@ -43,23 +43,19 @@ func step(player:Car,police:Array,dt:float)->void:
 	elapsed+=dt
 	var away:=car.position-player.position
 	var distance:=away.length()
-	# Bounded, continuous arcade AI; no teleport, boost or artificial
-	# speed advantage. Winding course and modest speed changes leave a
-	# skill-based opportunity to close the gap.
-	var nominal:=Vector2.from_angle(base_heading+0.39*sin(elapsed*0.24)+0.19*sin(elapsed*0.57))
+	# Elite rival uses the exact player drivetrain at full throttle.
+	# Smooth heading changes keep it quick rather than sacrificing speed on
+	# deliberately slow curves. Closing pressure increases its response.
+	# No special speed cap, boosts, teleport or automatic immunity.
+	var nominal:=Vector2.from_angle(base_heading+0.16*sin(elapsed*0.18)+0.07*sin(elapsed*0.39))
 	var desired:=nominal
-	if distance>0.1 and distance<90.0:
-		var reaction:=lerpf(0.55,0.14,smoothstep(10.0,85.0,distance))
+	if distance>0.1:
+		var reaction:=lerpf(0.94,0.34,smoothstep(14.0,105.0,distance))
 		desired=nominal.lerp(away.normalized(),reaction).normalized()
 		if desired.length_squared()<0.01:desired=away.normalized()
 	var error:=wrapf(desired.angle()-car.heading,-PI,PI)
-	var turn:=clampf(error*1.48,-0.62,0.62)
-	var speed_goal:=clampf(24.3+2.1*sin(elapsed*0.34)+1.0*sin(elapsed*0.86),22.0,27.6)
-	speed_goal=minf(car.speed_limit()-0.7,speed_goal+1.1*(1.0-smoothstep(6,35,distance)))
-	var speed:=car.velocity.length()
-	var throttle:=1.0 if speed<speed_goal-0.3 else 0.0
-	if speed>speed_goal+1.3:throttle=-0.23
-	car.drive(throttle,turn,false,dt)
+	var turn:=clampf(error*1.65,-0.65,0.65)
+	car.drive(1.0,turn,false,dt)
 	# Incidental physical clearance only: police continue targeting player.
 	# One-way collision response changes rival pose/velocity, never police
 	# state, so the original 156-car chase remains independent.

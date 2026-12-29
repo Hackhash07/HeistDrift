@@ -31,7 +31,7 @@ func run()->void:
 	check(red==Color("e51b29") and blue==Color("135ce5") and not target_art.cargo.visible,"only material color differs; no cargo or fake car")
 	var start:=rival.car.position
 	var forward:=g.player.forward()
-	check(absf((start-g.player.position).dot(forward)-Rival.START_GAP)<0.001 and rival.gap(g.player)>=44 and rival.gap(g.player)<45,"target spawns once clearly ahead at fair gap")
+	check(absf((start-g.player.position).dot(forward)-Rival.START_GAP)<0.001 and rival.gap(g.player)>=Rival.START_GAP and rival.gap(g.player)<Rival.START_GAP+1.0,"target spawns once clearly ahead at fair gap")
 	for tick in 30:scene.step_simulation(0,0,false,DT)
 	check(not g.started and rival.car.position==start and g.elapsed==0.0,"rival waits for actual player start")
 	var baseline:=Run.new(true,false,true,true,true,true,true,true)
@@ -52,27 +52,52 @@ func run()->void:
 	check(same and match_ticks==180,"156 police follow exactly the same trajectory as survival without target contact")
 	check(distance>30.0 and max_speed<=rival.car.speed_limit()+0.01 and rival.car.position!=start,"rival drives continuously and obeys identical speed cap")
 	check(absf(target_art.position.y-Profile.height(rival.car.position))<0.001 and target_art.wheel_contact_points.size()==4,"actual rival art tracks rolling terrain and wheel contacts")
-	# Real complete chase from reset, using ordinary throttle and steering.
+	# The elite target must actually use the full player drivetrain,
+	# maintain a meaningful lead in real chase play, and continue until
+	# the police catch the unskilled pursuer. No artificial speed cap.
 	scene.reset()
 	g=scene.game;rival=g.rival
 	last=rival.car.position;distance=0.0;max_speed=0.0
 	var closest:=INF
+	var speed_sum:=0.0
+	var speed_samples:=0
 	for tick in 3600:
 		var delta:=rival.car.position-g.player.position
 		var err:=wrapf(delta.angle()-g.player.heading,-PI,PI)
 		scene.step_simulation(1.0,clampf(err*1.6,-1.0,1.0),false,DT)
 		distance+=last.distance_to(rival.car.position);last=rival.car.position
-		max_speed=maxf(max_speed,rival.car.velocity.length())
+		var speed:=rival.car.velocity.length()
+		max_speed=maxf(max_speed,speed)
+		if tick>=180:speed_sum+=speed;speed_samples+=1
 		closest=minf(closest,rival.gap(g.player))
 		if g.finished():break
-	print("Live target capture: time ",g.elapsed,"s, police damage ",g.squad.police_damage," closest ",closest,"m, target path ",distance,"m max speed ",max_speed,"m/s")
-	check(g.won_rival() and g.finished() and rival.progress()>=0.999 and g.squad.police_damage<1.0 and g.elapsed>8.0 and g.elapsed<60.0,"real completable pursuit wins only after sustained physical proximity, police still attack")
-	check(distance>140.0,"target traveled substantial distance rather than waiting or teleporting to player")
+	var average_speed:=speed_sum/maxi(1,speed_samples)
+	print("Elite chase: time ",g.elapsed,"s police damage ",g.squad.police_damage," closest ",closest,"m target path ",distance,"m max ",max_speed,"m/s mean after 3s ",average_speed)
+	check(not g.won_rival() and g.finished() and g.squad.police_damage>=1.0 and closest>25.0,"normal directly aimed pursuit fails with persistent lead and actual police damage")
+	check(distance>600.0 and max_speed>=rival.car.speed_limit()-0.02 and average_speed>28.5 and max_speed<=rival.car.speed_limit()+0.01,"AI drives near identical top speed instead of braking itself")
 	var finished_time:=g.elapsed
 	scene.step_simulation(1,1,false,DT)
-	check(g.elapsed==finished_time,"win freezes round, no continued damage")
+	check(g.elapsed==finished_time,"loss freezes round, no continued damage")
 	scene.reset()
-	check(scene.game.rival!=rival and not scene.game.started and scene.game.rival.progress()==0.0 and scene.game.squad.police_damage==0.0,"restart resets target, timer and entire police chase")
+	check(scene.game.rival!=rival and not scene.game.started and scene.game.rival.progress()==0.0 and scene.game.squad.police_damage==0.0,"restart resets target timer and entire police chase")
+	# A controlled close-contact fixture verifies the existing win rule
+	# is still real, not disabled to manufacture an impossible opponent.
+	g=scene.game;rival=g.rival
+	g.squad.active.fill(false);g.squad.pressure_director=false;g.squad.opposing_waves=false
+	for unit in g.squad.cars:unit.position=Vector2(10000,10000)
+	g.player.velocity=g.player.forward()*29.99
+	rival.car.position=g.player.position+g.player.forward()*5.9
+	rival.car.heading=g.player.heading
+	rival.car.velocity=g.player.velocity
+	g.started=true
+	for tick in 30:scene.step_simulation(1.0,0.0,false,DT)
+	check(not g.won_rival() and rival.progress()>0.6 and rival.progress()<0.9,"close contact accrues real hold time, not instant capture")
+	for tick in 24:scene.step_simulation(1.0,0.0,false,DT)
+	check(g.won_rival() and g.finished() and rival.progress()>=0.999,"a real sustained close encounter can still win without disabling capture")
+	finished_time=g.elapsed
+	scene.step_simulation(1,1,false,DT)
+	check(g.elapsed==finished_time,"win freezes round")
+	scene.reset()
 	# Real straight/braking loss profile is independent of target state.
 	var failure_run:=Run.new(true,false,true,true,true,true,true,true)
 	failure_run.enable_rival()

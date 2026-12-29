@@ -2,7 +2,7 @@ extends RefCounted
 # Fictional arcade pursuit target. Same exact Car dynamics as the player;
 # only the controller and paint differ. Never passed to the police AI.
 const Car=preload("res://game/car.gd")
-const START_GAP:=60.0
+const START_GAP:=52.0
 const CATCH_RADIUS:=7.0
 const CATCH_HOLD:=0.65
 var car:=Car.new()
@@ -43,19 +43,21 @@ func step(player:Car,police:Array,dt:float)->void:
 	elapsed+=dt
 	var away:=car.position-player.position
 	var distance:=away.length()
-	# Elite rival uses the exact player drivetrain at full throttle.
-	# Smooth heading changes keep it quick rather than sacrificing speed on
-	# deliberately slow curves. Closing pressure increases its response.
-	# No special speed cap, boosts, teleport or automatic immunity.
-	var nominal:=Vector2.from_angle(base_heading+0.16*sin(elapsed*0.18)+0.07*sin(elapsed*0.39))
+	# Hard rival uses the exact player drivetrain. Fast stretches and
+	# periodic lifting of the accelerator create real opportunities to
+	# catch it while the police interfere. No boost or teleport.
+	var nominal:=Vector2.from_angle(base_heading+0.27*sin(elapsed*0.21)+0.13*sin(elapsed*0.51))
 	var desired:=nominal
 	if distance>0.1:
-		var reaction:=lerpf(0.94,0.34,smoothstep(14.0,105.0,distance))
+		var reaction:=lerpf(0.74,0.19,smoothstep(10.0,95.0,distance))
 		desired=nominal.lerp(away.normalized(),reaction).normalized()
 		if desired.length_squared()<0.01:desired=away.normalized()
 	var error:=wrapf(desired.angle()-car.heading,-PI,PI)
 	var turn:=clampf(error*1.65,-0.65,0.65)
-	car.drive(1.0,turn,false,dt)
+	var speed_goal:=clampf(27.6+0.8*sin(elapsed*0.31)+0.40*sin(elapsed*0.82),26.4,28.8)
+	speed_goal=minf(car.speed_limit()-0.4,speed_goal+0.5*(1.0-smoothstep(7.0,35.0,distance)))
+	var throttle:=1.0 if car.velocity.length()<speed_goal else 0.0
+	car.drive(throttle,turn,false,dt)
 	# Incidental physical clearance only: police continue targeting player.
 	# One-way collision response changes rival pose/velocity, never police
 	# state, so the original 156-car chase remains independent.

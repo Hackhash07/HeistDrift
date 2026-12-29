@@ -52,9 +52,9 @@ func run()->void:
 	check(same and match_ticks==180,"156 police follow exactly the same trajectory as survival without target contact")
 	check(distance>30.0 and max_speed<=rival.car.speed_limit()+0.01 and rival.car.position!=start,"rival drives continuously and obeys identical speed cap")
 	check(absf(target_art.position.y-Profile.height(rival.car.position))<0.001 and target_art.wheel_contact_points.size()==4,"actual rival art tracks rolling terrain and wheel contacts")
-	# The elite target must actually use the full player drivetrain,
-	# maintain a meaningful lead in real chase play, and continue until
-	# the police catch the unskilled pursuer. No artificial speed cap.
+	# Hard target uses the identical drivetrain, but measured pace
+	# leaves a narrow opportunity to catch it. Outcome varies with
+	# real contact physics across native/compatibility devices.
 	scene.reset()
 	g=scene.game;rival=g.rival
 	last=rival.car.position;distance=0.0;max_speed=0.0
@@ -72,12 +72,12 @@ func run()->void:
 		closest=minf(closest,rival.gap(g.player))
 		if g.finished():break
 	var average_speed:=speed_sum/maxi(1,speed_samples)
-	print("Elite chase: time ",g.elapsed,"s police damage ",g.squad.police_damage," closest ",closest,"m target path ",distance,"m max ",max_speed,"m/s mean after 3s ",average_speed)
-	check(not g.won_rival() and g.finished() and g.squad.police_damage>=1.0 and closest>25.0,"normal directly aimed pursuit fails with persistent lead and actual police damage")
-	check(distance>600.0 and max_speed>=rival.car.speed_limit()-0.02 and average_speed>28.5 and max_speed<=rival.car.speed_limit()+0.01,"AI drives near identical top speed instead of braking itself")
+	print("Hard chase: time ",g.elapsed,"s police damage ",g.squad.police_damage," closest ",closest,"m target path ",distance,"m max ",max_speed,"m/s mean after 3s ",average_speed)
+	check(g.finished() and closest<35.0 and g.elapsed>15.0 and (g.won_rival() or g.squad.police_damage>=1.0),"hard target permits substantial closing without unearned instant victory; actual win or police defeat")
+	check(distance>400.0 and max_speed>28.0 and average_speed>26.0 and average_speed<29.5 and max_speed<=rival.car.speed_limit()+0.01,"rival uses fast but attainable real pace, never exceeds common speed cap")
 	var finished_time:=g.elapsed
 	scene.step_simulation(1,1,false,DT)
-	check(g.elapsed==finished_time,"loss freezes round, no continued damage")
+	check(g.elapsed==finished_time,"round outcome freezes round, no continued damage")
 	scene.reset()
 	check(scene.game.rival!=rival and not scene.game.started and scene.game.rival.progress()==0.0 and scene.game.squad.police_damage==0.0,"restart resets target timer and entire police chase")
 	# A controlled close-contact fixture verifies the existing win rule

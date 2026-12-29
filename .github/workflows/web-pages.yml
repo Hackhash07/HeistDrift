@@ -49,8 +49,9 @@ jobs:
           from pathlib import Path
           import sys
           p = Path(sys.argv[1])
-          s = p.read_text().replace('"Forward Plus"', '"GL Compatibility"')
+          s = p.read_text().replace('"Forward Plus"', '"GL Compatibility"').replace('run/main_scene="res://main.tscn"', 'run/main_scene="res://arena_menu.tscn"')
           s = s.replace('[rendering]\n', '[rendering]\n\nrenderer/rendering_method="gl_compatibility"\nrenderer/rendering_method.web="gl_compatibility"\n')
+          s = s.replace('window/stretch/mode="canvas_items"','window/stretch/mode="canvas_items"\nwindow/stretch/aspect="expand"')
           p.write_text(s)
           PY
           GODOT="$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64"

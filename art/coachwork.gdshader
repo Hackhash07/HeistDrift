@@ -33,13 +33,13 @@ void fragment(){
 		// Automotive paint is a dielectric basecoat and a separate glossy
 		// clear layer. Actual sky/IBL and directional light provide specular
 		// reflections; do not bake broad orange highlights into albedo.
-		ALBEDO = lacquer * (glazing ? 0.42 : 0.83);
+		ALBEDO = lacquer * (glazing ? 0.42 : 0.64);
 		EMISSION = vec3(0.0);
 		METALLIC = glazing ? 0.0 : 0.09;
 		ROUGHNESS = glazing ? 0.13 : 0.29;
-		SPECULAR = glazing ? 0.48 : 0.43;
-		CLEARCOAT = glazing ? 0.20 : 0.84;
-		CLEARCOAT_ROUGHNESS = glazing ? 0.10 : 0.095;
+		SPECULAR = glazing ? 0.48 : 0.32;
+		CLEARCOAT = glazing ? 0.20 : 0.69;
+		CLEARCOAT_ROUGHNESS = glazing ? 0.10 : 0.145;
 	} else {
 		vec3 n = normalize((INV_VIEW_MATRIX*vec4(NORMAL,0.0)).xyz);
 		vec3 v = normalize(CAMERA_POSITION_WORLD-wp);
@@ -91,7 +91,7 @@ void fragment(){
 		vec3 exposed=mix(vec3(0.10,0.095,0.09),vec3(0.27,0.28,0.29),smoothstep(0.58,0.96,fine)*smoothstep(0.35,0.9,damage));
 		ALBEDO=mix(ALBEDO,exposed,wear);
 		ROUGHNESS+=wear*0.57;
-		if(daylight) CLEARCOAT=(glazing ? 0.20 : 0.84)*(1.0-wear);
+		if(daylight) CLEARCOAT=(glazing ? 0.20 : 0.69)*(1.0-wear);
 		EMISSION*=1.0-wear;
 	}
 }

@@ -195,7 +195,7 @@ func _draw() -> void:
 		panel(42,322,387,97,CYAN)
 		label(64,349,"FRAME INTERVALS · %d SAMPLES" % perf_frames.size(),17,CYAN)
 		label(64,376,"MED %.1f ms  /  P95 %.1f ms" % [perf_median,perf_p95],20,ICE)
-		label(64,402,">33ms %d · F7 HIDE" % perf_slow,18,MUTED)
+		label(64,402,">33ms %d · P/F7 HIDE" % perf_slow,18,MUTED)
 	var speed := roundi(game.player.velocity.length()*3.6)
 	panel(42,916,259,122,CYAN if game.player.impact<0.15 else RED)
 	if game.player.sport and not game.finished():
@@ -232,7 +232,7 @@ func _draw() -> void:
 	elif not game.started:
 		panel(398,927,1124,109,CYAN)
 		label(398,971,"W Drive    S Brake/reverse    A D Steer    SPACE Drift    SHIFT Rear    Q/E Sides",22,ICE,HORIZONTAL_ALIGNMENT_CENTER,1124)
-		label(398,1013,("TAB Map   F3 Debug   F6 Lens   F7 Frame Times   R Restart   M Sound" if game.road_only else "TAB Map   F3 Debug   4 Skyline   R Restart   M Sound"),20,MUTED,HORIZONTAL_ALIGNMENT_CENTER,1124)
+		label(398,1013,("TAB Map   F3 Debug   V Lens   P Frame Times   R Restart   M Sound" if game.road_only else "TAB Map   F3 Debug   4 Skyline   R Restart   M Sound"),20,MUTED,HORIZONTAL_ALIGNMENT_CENTER,1124)
 	elif game.stage == Run.HUNT:
 		panel(745,980,430,53,tint)
 		if game.damage_capture:

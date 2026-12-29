@@ -217,10 +217,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			if expanded and not road_only:
 				city.outside.set_drone_preview(not city.outside.drone_preview_enabled)
 				hud.drone_preview=city.outside.drone_preview_enabled
-		KEY_F6:
+		KEY_F6, KEY_V:
 			lens_requested=not lens_requested
 			update_lens()
-		KEY_F7:
+		KEY_F7, KEY_P:
 			hud.perf_overlay=not hud.perf_overlay
 			hud.reset_performance()
 		KEY_F3:
@@ -286,6 +286,7 @@ func sync_world() -> void:
 	if game.stage!=Run.HUNT or (plain_asphalt and game.police.position.distance_squared_to(game.player.position)>55.0*55.0):
 		police.blue.light_energy = 0.0
 		police.red.light_energy = 0.0
+	var web_budget:=OS.has_feature("web") or RenderingServer.get_current_rendering_method()=="gl_compatibility"
 	for i in backup.size():
 		var node = backup[i]
 		var show := game.hard_mode and (game.stage==Run.HUNT or game.stage==Run.RETURN) and game.squad.active[i+1]
@@ -299,7 +300,7 @@ func sync_world() -> void:
 				# The full 156-car simulation is untouched. Do not draw all
 				# detailed meshes on the ready screen; initialize wheel
 				# supports once, then use hysteretic distance-based detail.
-				var cutoff:=45.0 if hud.mobile_mode else 70.0
+				var cutoff:=42.0 if hud.mobile_mode else (52.0 if web_budget else 70.0)
 				var threshold:=cutoff-5.0 if node.distant.visible else cutoff+5.0
 				var far_away:bool=car.position.distance_squared_to(game.player.position)>threshold*threshold
 				if initialize_supports and far_away:node.sync_ground_pose(car)

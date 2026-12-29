@@ -8,7 +8,7 @@ const float TAU_F=6.28318530718;
 const float HALF_PI_F=1.57079632679;
 // Measured brightest eight source texels centroid (1186,491) / 2048x1024.
 const float SOURCE_SUN_U=1186.5/2048.0;
-const float ALTITUDE_POWER=1.65;
+const float ALTITUDE_POWER=1.94;
 // Tiny horizon-only silhouette layers. Angular periodic noise avoids
 // seams, geometry streaming and fake obstacles; distant haze deliberately
 // keeps the playable plane as the entire foreground. Static IBL.
@@ -41,8 +41,8 @@ void sky() {
 		float solar_alignment=0.5+0.5*cos(azimuth-sun_azimuth);
 		float warm=exp(-max(elevation,0.0)*3.7)*pow(solar_alignment,2.4);
 		// Avoid crushing blue/cloud detail or rendering a uniform orange bowl.
-		vec3 grade=mix(vec3(0.76,0.83,0.91),vec3(1.04,0.83,0.64),warm);
-		vec3 shaded=photo*grade*0.72;
+		vec3 grade=mix(vec3(0.88,0.80,0.65),vec3(1.23,0.86,0.46),0.22+warm*0.76);
+		vec3 shaded=photo*grade*0.68;
 		float luminance=dot(shaded,vec3(0.2126,0.7152,0.0722));
 		// Preserve the photographed solar highlight, but a soft radiance
 		// shoulder prevents a tiny saturated red pixel dominating the IBL.
@@ -50,8 +50,8 @@ void sky() {
 		shaded/=1.0+max(luminance-0.85,0.0)*0.075;
 		// Distant asphalt merges into a soft neutral horizon. A very distant
 		// atmospheric ridge is sky-only scenery, not a drivable boundary.
-		vec3 horizon_color=mix(vec3(0.37,0.42,0.46),vec3(0.49,0.40,0.30),solar_alignment*0.58);
-		float sky_weight=smoothstep(-0.018,0.095,elevation);
+		vec3 horizon_color=mix(vec3(0.39,0.36,0.30),vec3(0.44,0.35,0.22),solar_alignment*0.46);
+		float sky_weight=smoothstep(-0.018,0.060,elevation);
 		vec3 ground_color=mix(vec3(0.07,0.075,0.084),horizon_color,smoothstep(-0.25,-0.012,elevation));
 		vec3 result=mix(ground_color,shaded,sky_weight);
 		// Two subtle mountain-haze layers only within 2 degrees of
@@ -61,8 +61,8 @@ void sky() {
 			float near_ridge=distant_ridge(azimuth,0.68)*0.74;
 			float far_mask=(1.0-smoothstep(far_ridge-0.0015,far_ridge+0.0015,elevation))*smoothstep(0.0,0.006,elevation);
 			float near_mask=(1.0-smoothstep(near_ridge-0.0015,near_ridge+0.0015,elevation))*smoothstep(0.0,0.004,elevation);
-			result=mix(result,horizon_color*0.91,far_mask*0.52);
-			result=mix(result,horizon_color*0.77,near_mask*0.38);
+			result=mix(result,horizon_color*0.91,far_mask*0.18);
+			result=mix(result,horizon_color*0.77,near_mask*0.15);
 		}
 		COLOR=result;
 	}

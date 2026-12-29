@@ -21,7 +21,7 @@ void fragment(){
 	SPECULAR=0.48;
 	CLEARCOAT=0.22;
 	CLEARCOAT_ROUGHNESS=0.09;
-	ALPHA=0.27+0.39*fres;
+	ALPHA=0.39+0.37*fres;
 	// A restrained, fixed local star fracture appears only after a severe
 	// actually scored panel impact. It is a visual crack, not fragmentation.
 	float side=abs(q.z)>0.59 ? (q.z<0.0 ? panel_wear.z : panel_wear.w): (q.x>0.0 ? panel_wear.x : panel_wear.y);

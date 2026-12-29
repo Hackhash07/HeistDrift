@@ -42,7 +42,7 @@ func run()->void:
 	var paint:ShaderMaterial=car.finishes["carbodymat"]
 	var glass:ShaderMaterial=car.finishes["glassmat"]
 	var mirror:StandardMaterial3D=car.finishes["mirrormat"]
-	check(paint.shader.resource_path.ends_with("coachwork.gdshader") and paint.get_shader_parameter("daylight") and paint.shader.code.contains("CLEARCOAT = glazing ? 0.20 : 0.84"),"dielectric paint plus glossy clearcoat uses actual daylight PBR")
+	check(paint.shader.resource_path.ends_with("coachwork.gdshader") and paint.get_shader_parameter("daylight") and paint.shader.code.contains("CLEARCOAT = glazing ? 0.20 : 0.69"),"dielectric paint plus glossy clearcoat uses actual daylight PBR")
 	check(glass.shader.resource_path.ends_with("car_glass.gdshader") and glass.shader.code.contains("ALPHA=") and mirror.metallic>0.85 and mirror.roughness<0.12,"separate tinted transparent glass and reflective mirror materials")
 	check(car.finishes["headlightgroup"].metallic>0.5 and car.finishes["lightglass"].roughness<0.15 and car.finishes["chrommat"].metallic>0.8,"original source lamps, lenses and alloys have distinct finishes")
 	sim.damage=0.79;sim.panel_wear=Vector4(0.81,0.0,0.24,0.0);sim.braking=true

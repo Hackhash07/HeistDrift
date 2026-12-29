@@ -23,7 +23,7 @@ const LIGHTS := ["ff568d","7effff","c398ff","ffd194"]
 # Shared shader mapping of the measured photographic sun centroid.
 const SUN_AZIMUTH := -1.10
 const SOURCE_SUN_ALT := 0.062893
-const SKY_ALTITUDE_POWER := 1.65
+const SKY_ALTITUDE_POWER := 1.94
 
 var expanded := false
 var road_only := false
@@ -153,14 +153,14 @@ func build_open_road()->void:
 	env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
 	env.fog_enabled=true
 	env.fog_density=0.0026 if plain_asphalt else 0.002
-	env.fog_light_color=Color("aeb4b9") if plain_asphalt else Color("d9b68c")
+	env.fog_light_color=Color("9e9a94") if plain_asphalt else Color("d9b68c")
 	env.fog_sky_affect=0.0
 	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled=false
 	world.environment=env
 	add_child(world)
-	moon.light_color=Color("ffe8ca") if plain_asphalt else Color("ffdb9d")
-	moon.light_energy=1.30 if plain_asphalt else 1.35
+	moon.light_color=Color("fff1d5") if plain_asphalt else Color("ffdb9d")
+	moon.light_energy=1.14 if plain_asphalt else 1.35
 	moon.rotation_degrees=Vector3(-33,-38,0)
 	moon.shadow_enabled=true
 	moon.directional_shadow_max_distance=90.0
@@ -172,6 +172,7 @@ func build_open_road()->void:
 		road.shader=preload("res://art/plain_asphalt.gdshader")
 		road.set_shader_parameter("asphalt_color",load("res://assets/environment/plain_asphalt_diffuse_2k.jpg"))
 		road.set_shader_parameter("asphalt_pbr",load("res://assets/environment/plain_asphalt_pbr_2k.png"))
+		configure_daylight_quality(false)
 		surface.name="DryRoadSurface"
 		add_child(surface)
 		dry_terrain=preload("res://art/dry_road_terrain.gd").new()
@@ -206,7 +207,7 @@ static func daylight_sun_direction()->Vector3:
 func configure_daylight_quality(mobile:bool)->void:
 	if not plain_asphalt:return
 	var high:=not mobile and not OS.has_feature("web") and not OS.has_feature("mobile") and OS.get_cmdline_user_args().has("--cinematic") and RenderingServer.get_current_rendering_method()=="forward_plus"
-	moon.directional_shadow_max_distance=42.0 if mobile else (100.0 if high else 78.0)
+	moon.directional_shadow_max_distance=42.0 if mobile else (100.0 if high else 68.0)
 	moon.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL if mobile else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	moon.directional_shadow_split_1=0.30
 	moon.directional_shadow_blend_splits=not mobile
@@ -233,6 +234,7 @@ func configure_daylight_quality(mobile:bool)->void:
 	env.ssr_fade_in=0.18
 	env.ssr_fade_out=1.8
 	env.ssr_depth_tolerance=0.16
+	if road.shader!=null:road.set_shader_parameter("high_detail",high)
 
 
 

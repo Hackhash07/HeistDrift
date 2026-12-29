@@ -11,3 +11,9 @@
 
 ## Verification status
 Native road_profile6/6, road_surface14/14, road_contact9/9, manual_steering9/9, chase_touch34/34, dry_tire_effects18/18, dry_tire_scene9/9, plain_asphalt_pbr9/9, legacy camera_beacon10/10. Actual browser rendering and performance to be recorded after Pages deployment; native full historic suite not rerun. No graphical foreground native runs performed.
+
+## Published browser verification and follow-up correction
+- Initial deployment 4e5f453 (CI run 52485357069) showed rolling elevations, visible isolated grit and dark patches. It also exposed the pre-existing flat-plane rubber shader's world-height clamp on downhill pavement: tires deformed into floating black shapes. One instantaneous FPS reading during drifting was 3, while other readings were 60; this is not a valid sustained benchmark.
+- Corrected in b890d98 (CI run 52486088374 passed and deployed): rubber contact clamp uses the shared rolling-height function in terrain mode, with a new native material assertion. Added finer antialiased close-range grit and interrupted fracture contours. road_contact now 10/10; total focused native checks 137 including plain_asphalt18/18; Linux CI 131 checks passed.
+- Retested actual published build at 1280x720 in an isolated browser: at start, then 2.5s/97 km/h, 24 nearby and four oncoming (three visible), and 11.5s/76 km/h, drift chain +128, 26 nearby, 10.2 damage. Visually confirmed intact tires on the low section, rolling road horizon, scattered grit, asphalt texture, drift marks and car damage; 60 FPS on all three spot readings. No browser warnings or errors in the final check. No claim about sustained FPS on the user's machine or phone, no 1080p benchmark, no simulation of vertical traction forces. User's human difficulty/visual preference remains their judgment.
+- Play: https://hackhash07.github.io/HeistDrift/?v=b890d98

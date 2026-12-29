@@ -1,0 +1,5 @@
+# Vehicle credits
+
+[La ferrari 2013 concept restyled](https://blendswap.com/blend/13053) by [zenox3d](https://www.blendswap.com/users/view/zenox3d), original BlendSwap ID 74782. The supplied ZIP identifies [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/). Its original notice is preserved in [the archived notice](74782-license.txt). The current page identifies CC BY-SA and the supplied listing information specifies 4.0.
+
+The adapted model in `coupe.glb` and its modified appearance are provided under [CC BY-SA 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/). Changes for Heist Drift include removing the studio, applying modifiers, reducing tire mesh density, transforming scale and orientation, setting wheel pivots, converting to glTF and rebuilding finishes in Godot. The roof case is a separate addition. Keep attribution, source and license links, changes and the same or a compatible ShareAlike license with any shared adaptation. No endorsement implied. No rights to manufacturer marks or vehicle design are asserted.

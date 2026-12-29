@@ -1,0 +1,9 @@
+# Current vehicle appearance
+
+Player source: **La ferrari 2013 concept restyled**, zenox3d, [BlendSwap](https://blendswap.com/blend/13053), archive ID 74782, original local ZIP `La ferrari 2013 concept restyled.zip`. CRC verified, archive SHA-256 82eb107c8394e21da4aa35bfe4a49841bfd83ac92e373c3a99327141ed32b6c7. The game retains the already-adapted 26-mesh source GLB `coupe.glb` unchanged (SHA-256 55158d0598dfdf51874f747eca89f13ffa6e86438c4fb0d066d819adfef11841), four independent wheel assemblies, restyled source body contour and existing physical scale. This is the user's downloaded artist's concept/restyle model, not a licensed official Ferrari production asset. No new geometry or marks fabricated to imply manufacturer approval.
+
+Appearance changes: vivid red high-clearcoat body material, restrained color visibility in night lighting, original authored body silhouette preserved, removed extra bolt-on rear wing, orange side trim and invented rear-light strip; source lamp materials handle braking. Camera framing increases projected size while the physical mesh/collider/road dimensions remain identical. Legacy internal hidden test-only case preserved but is not present in playable chase.
+
+Original source attribution and ShareAlike terms remain in [CREDITS.md](CREDITS.md) and [original archived notice](74782-license.txt). The modified source-model appearance is provided under the same stated CC BY-SA 4.0 adaptation terms; no change to the original notice or GLB. Retain notices and changes on redistribution; manufacturer design/marks not independently cleared.
+
+Police: current original procedural cruiser geometry, black body, white roof/door panels, contrasting lettering, existing lights and sirens. The earlier unapproved police fan-art ZIP remains excluded. User mentioned a new police Blender file, but no new file was present as of this change; inspect its provenance and geometry if provided before deciding on import.

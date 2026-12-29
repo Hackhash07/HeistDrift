@@ -1,0 +1,5 @@
+# Browser edition
+
+Source and native game remain the Godot 4.8 project. The Web pipeline builds an isolated copy with Godot's WebGL 2 Compatibility renderer and single-threaded official Web release template; native Mac Forward+ settings are not changed. The browser may look different from native due to renderer limitations. Keyboard: W/S drive/brake, A/D or arrows steer, Space drift, Shift rear view, Q/E side view, R restart, M mute, Tab radar. The game opens directly into the ready-to-drive chase. Browsers can require the first click/tap/key interaction before audio plays.
+
+Game sources, authorized adapted assets, and license notices are public in the repository. Local build caches, Blender and other executables, visual references and old QA screenshots are excluded. External files in Downloads are not uploaded. The separate browser build includes asset notices. The source LaFerrari concept is an attributed CC BY-SA artist model, not an official Ferrari-licensed game. Police fan-art is not included.

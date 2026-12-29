@@ -1,0 +1,16 @@
+# Golden Highway — simplified dry daylight chase
+
+29 December 2026. User requested no rain, golden-orange/yellow daylight, no city, no grass; only roads, player and police. This is now the default game, not just a hidden graphics option. The earlier city and source assets are kept intact on disk for rollback and legacy regressions; do not delete asset notices. No downloads, installations, third-party code or foreground run.
+
+## Changes
+
+- Default main scene instantiates only the dry road environment, red source LaFerrari and black/white police fleet, plus HUD, camera and tire marks. No city architecture, imported foliage, grass, river, civilian traffic, rain shader or wet spray. Rain audio layer gain is zero. User can still mute sound.
+- The open 9.16 km route graph retains curves/diagonal/circular routes and intersections; a neutral bare raised shoulder precisely outlines blocked road islands. No hidden buildings or collision footprints without a visible shoulder. One streamed MultiMesh (up to 289 plain boxes, plus the perimeter) replaces the scenery workload. Road asphalt has dry matte shading, yellow dash and pale edge markings, golden directional daylight and warm color grade of the previously user-supplied Citrus Orchard sky. No neon-facade road or vehicle reflections in the new mode. Actual GPU shader appearance is unverified.
+- Dry player/police handling uses the existing dry dynamics. Police eye sight ignores removed buildings and low shoulders while route navigation still respects shoulder boundaries. No occluded near-spawn permission in this mode. Every recycle of a cruiser requires both source and destination at least 550m from player. Existing 20 mobile and 2 parked roadblock units, 100% collision damage capture, car source model, camera and restart controls retained.
+- Branch-like alternate mode for historical existing scene: launch Godot with -- --legacy-city; all old sources remain available and options preserved. Key 4 ignored in the new mode. Previous handoffs remain.
+
+## Evidence
+
+First default headless smoke clean after unused-node leak fixed. Open-road native 17/17: actual default contains no scenery, traffic, rain or spray, dry player and all police, true open view, fixed road graph and safe distant spawn, and genuine repeated opposing encounters. In 120 simulated seconds with ordinary straight-road control, player traveled 3,197.14 m, six distinct opposing units, 15 offscreen redispatches, maximum no oncoming encounter gap 18.88 seconds, 35.4% police damage / 3 genuine hits. All dispatch source/destination distances at least 550m. Slow-driver trial captured at 14.62s with 100% damage, 43 genuine hits. Restart clean. Final headless default scene setup 63.153ms; straight test tick+sync p95 0.959ms. The original coupe.glb remains byte-for-byte identical to the prior validated asset (SHA-256 55158d0598dfdf51874f747eca89f13ffa6e86438c4fb0d066d819adfef11841). Not a rendered FPS benchmark or human-difficulty guarantee.
+
+All 34 native suites (33 historical in legacy mode and 17-check actual default), import and both headless smoke tests passed, exit 0; no errors or warnings in .checks/dot-open-road-final logs. No user window opened. Visual result, rendering shader behavior, listening and FPS remain pending independent playtest/explicitly approved isolated benchmark.

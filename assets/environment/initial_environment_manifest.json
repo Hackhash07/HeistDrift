@@ -1,0 +1,558 @@
+[
+  {
+    "source_file": "Trees  Bushes pack.zip",
+    "author": "Painkiller5555",
+    "license": "CC BY 3.0",
+    "source_url": "https://blendswap.com/blend/14644",
+    "source_bytes": 45626000,
+    "source_sha256": "e03313e29de033f0d00f8c4beba1a9e5007aa7abc4a00c9f6d129efc40f5a695",
+    "derived": [
+      {
+        "asset": "tree_tall.glb",
+        "triangles": 4188,
+        "bytes": 151836,
+        "sha256": "feb4585400eda49c5da3b18a71af1ed3fc7aa989b491d6aa4b4eac829c3526b1",
+        "file": "tree_tall.glb",
+        "material_triangles": {
+          "HD_tall_Bark.001": 1440,
+          "HD_tall_Leaf.001": 2748
+        },
+        "source_component_counts": [
+          56,
+          687
+        ],
+        "godot_dimensions": [
+          3.7304110527038574,
+          7.0,
+          3.728868246078491
+        ],
+        "source_leaf_enlargement": 1.42,
+        "prior_compact_version": {
+          "sha256": "0e9f41ef2d3e8fc2228b0712f9bf6225d7e91bd60aefe5a0d1b9493cc3d6ebb7",
+          "bytes": 94320,
+          "triangles": 4195
+        },
+        "adaptation": "Original raw source tree.005 or tree.009; actual branch and leaf components sampled independently with original material indices preserved; source leaf shape retained with slight size adaptation and stable ground-centered extents; native material distinction. No source scripts, particles or modifiers evaluated.",
+        "materials": [
+          "HD_tall_Bark.001",
+          "HD_tall_Leaf.001"
+        ]
+      },
+      {
+        "asset": "tree_round.glb",
+        "triangles": 4196,
+        "bytes": 151996,
+        "sha256": "7436430f23539315adb2e6c3cd1cea67578b8127d04243f74fd262c44cd8917e",
+        "file": "tree_round.glb",
+        "material_triangles": {
+          "HD_round_Bark.001": 1448,
+          "HD_round_Leaf.001": 2748
+        },
+        "source_component_counts": [
+          57,
+          687
+        ],
+        "godot_dimensions": [
+          4.2090535163879395,
+          6.1,
+          3.7403604984283447
+        ],
+        "source_leaf_enlargement": 1.42,
+        "prior_compact_version": {
+          "sha256": "0517b8963a68865ffef033eca254ba98152d348246920c1bf68a1d230216a1bc",
+          "bytes": 94604,
+          "triangles": 4191
+        },
+        "adaptation": "Original raw source tree.005 or tree.009; actual branch and leaf components sampled independently with original material indices preserved; source leaf shape retained with slight size adaptation and stable ground-centered extents; native material distinction. No source scripts, particles or modifiers evaluated.",
+        "materials": [
+          "HD_round_Bark.001",
+          "HD_round_Leaf.001"
+        ]
+      },
+      {
+        "asset": "bush.glb",
+        "objects": [
+          "HD_bush"
+        ],
+        "triangles": 1796,
+        "bounds_blender_min": [
+          -0.7521426677703857,
+          -0.6525794863700867,
+          0.0
+        ],
+        "bounds_blender_max": [
+          0.752143144607544,
+          0.6525794863700867,
+          1.4500000476837158
+        ],
+        "bytes": 40980,
+        "scale": 0.35127399141311616,
+        "sha256": "7da370cf3476a4558f84944a19b4546402346dab7174504b6847499052511642"
+      },
+      {
+        "asset": "tree_tall_near.glb",
+        "triangles": 15992,
+        "bytes": 606236,
+        "sha256": "62908cd98ecd8926b3a4d77baf36344c33c03c30e837b345eecf2dfa1ffb69bb",
+        "adaptation": "Original raw source tree.005 or tree.009; actual branch and leaf components sampled independently with original material indices preserved; source leaf shape retained with slight size adaptation and stable ground-centered extents; native material distinction. No source scripts, particles or modifiers evaluated.",
+        "file": "tree_tall_near.glb",
+        "material_triangles": {
+          "HD_tall_Bark": 3992,
+          "HD_tall_Leaf": 12000
+        },
+        "source_component_counts": [
+          157,
+          3000
+        ],
+        "godot_dimensions": [
+          3.7304110527038574,
+          7.0,
+          3.728868246078491
+        ],
+        "source_leaf_enlargement": 1.48,
+        "prior_compact_version": {
+          "sha256": "d2411d0d92f2196df67b659fa0f5457ab576fb1a5f8dceecc6c634d08ed3398f",
+          "bytes": 267600,
+          "triangles": 11986
+        },
+        "materials": [
+          "HD_tall_Bark",
+          "HD_tall_Leaf"
+        ]
+      },
+      {
+        "asset": "tree_round_near.glb",
+        "triangles": 15992,
+        "bytes": 605248,
+        "sha256": "54cc6a54f7f304f862f486c62a89d1cd23c07bf7d0b3a579bb9c33c94d016cc6",
+        "adaptation": "Original raw source tree.005 or tree.009; actual branch and leaf components sampled independently with original material indices preserved; source leaf shape retained with slight size adaptation and stable ground-centered extents; native material distinction. No source scripts, particles or modifiers evaluated.",
+        "file": "tree_round_near.glb",
+        "material_triangles": {
+          "HD_round_Bark": 3992,
+          "HD_round_Leaf": 12000
+        },
+        "source_component_counts": [
+          159,
+          3000
+        ],
+        "godot_dimensions": [
+          4.2090535163879395,
+          6.1,
+          3.7403604984283447
+        ],
+        "source_leaf_enlargement": 1.48,
+        "prior_compact_version": {
+          "sha256": "1207f0a87b60065da685b832968f485619ea92993d175653836a071d6f57f1a8",
+          "bytes": 330816,
+          "triangles": 12000
+        },
+        "materials": [
+          "HD_round_Bark",
+          "HD_round_Leaf"
+        ]
+      },
+      {
+        "asset": "tree_tall_lod.glb",
+        "triangles": 840,
+        "bytes": 32144,
+        "sha256": "e11eeefff73abd778720fbcda2f5311ce339ddc89408ab6850c04b3f6e604510",
+        "adaptation": "Original raw source tree.005 or tree.009; actual branch and leaf components sampled independently with original material indices preserved; source leaf shape retained with slight size adaptation and stable ground-centered extents; native material distinction. No source scripts, particles or modifiers evaluated.",
+        "file": "tree_tall_lod.glb",
+        "material_triangles": {
+          "HD_tall_Bark.002": 272,
+          "HD_tall_Leaf.002": 568
+        },
+        "source_component_counts": [
+          10,
+          142
+        ],
+        "godot_dimensions": [
+          3.7304110527038574,
+          7.0,
+          3.728868246078491
+        ],
+        "source_leaf_enlargement": 1.6,
+        "prior_compact_version": {
+          "sha256": "651fe80ed13691d321a762ea61be4c3ac8c86f5bfa80d452fa50aed93072b057",
+          "bytes": 19544,
+          "triangles": 830
+        },
+        "materials": [
+          "HD_tall_Bark.002",
+          "HD_tall_Leaf.002"
+        ]
+      },
+      {
+        "asset": "tree_round_lod.glb",
+        "triangles": 840,
+        "bytes": 32356,
+        "sha256": "51ce503e0c4c181c51bfd8aeda1e9d0b35673134910ece0c3da7fe5e2c5a84c1",
+        "adaptation": "Original raw source tree.005 or tree.009; actual branch and leaf components sampled independently with original material indices preserved; source leaf shape retained with slight size adaptation and stable ground-centered extents; native material distinction. No source scripts, particles or modifiers evaluated.",
+        "file": "tree_round_lod.glb",
+        "material_triangles": {
+          "HD_round_Bark.002": 272,
+          "HD_round_Leaf.002": 568
+        },
+        "source_component_counts": [
+          10,
+          142
+        ],
+        "godot_dimensions": [
+          4.2090535163879395,
+          6.1,
+          3.7403604984283447
+        ],
+        "source_leaf_enlargement": 1.6,
+        "prior_compact_version": {
+          "sha256": "3cc8c68160066c99141397b834d3e013e4a63649479afab7e33a81cbcfad30b1",
+          "bytes": 19600,
+          "triangles": 832
+        },
+        "materials": [
+          "HD_round_Bark.002",
+          "HD_round_Leaf.002"
+        ]
+      }
+    ]
+  },
+  {
+    "source_file": "Simple Realistic Grass.blend",
+    "author": "raphaelmartines",
+    "license": "CC0 1.0",
+    "source_url": "https://blendswap.com/blend/23565",
+    "source_bytes": 71087704,
+    "source_sha256": "c85bdcb75d4d36baf6e6d7690836ddab22bb7c8340a2713fb7ba220fd3c010b6",
+    "derived": [
+      {
+        "asset": "grass_tuft.glb",
+        "objects": [
+          "HD_grass"
+        ],
+        "triangles": 640,
+        "bounds_blender_min": [
+          -0.18901433050632477,
+          -0.1411375105381012,
+          0.0
+        ],
+        "bounds_blender_max": [
+          0.18901433050632477,
+          0.1411375254392624,
+          0.3499999940395355
+        ],
+        "bytes": 46392,
+        "scale": 0.22106907060663844,
+        "sha256": "d12bbd7fa06c232f96fd5728a392a9661de42f792fa58dd60518b52d1ebd3563"
+      },
+      {
+        "asset": "grass_tuft_lod.glb",
+        "objects": [
+          "HD_grass_tuft_source_lod"
+        ],
+        "triangles": 204,
+        "godot_bounds_min": [
+          -0.17695482075214386,
+          0.03531992435455322,
+          -0.10649703443050385
+        ],
+        "godot_bounds_max": [
+          0.15678717195987701,
+          0.31074026226997375,
+          0.1411375105381012
+        ],
+        "bytes": 19628,
+        "sha256": "947152a1f7ba8d8cf96992d23f0a5f3ab569537dca62c8620de1453725be457c",
+        "materials": [
+          "HD_Grass"
+        ],
+        "adaptation": "Further local decimation of existing actual source grass blade cluster, no source particles"
+      }
+    ]
+  },
+  {
+    "source_file": "Muddy River.zip",
+    "author": "nickbrunner",
+    "license": "CC BY-SA 3.0",
+    "source_url": "https://blendswap.com/blend/13912",
+    "source_bytes": 10924092,
+    "source_sha256": "9d25c3807c7ea68ca9a9e824ea4897762e8e55c75facae4c2ef96bf7fc29f88e",
+    "derived": [
+      {
+        "asset": "muddy_river_segment.glb",
+        "objects": [
+          "HD_RiverBankLeft",
+          "HD_RiverBankRight",
+          "HD_RiverWater"
+        ],
+        "triangles": 5022,
+        "bounds_blender_min": [
+          -10.172439575195312,
+          -17.0,
+          0.0
+        ],
+        "bounds_blender_max": [
+          10.172439575195312,
+          17.0,
+          0.8297988176345825
+        ],
+        "bytes": 110456,
+        "sha256": "c2b995388e289bdfd23f6799195bf7cabaefb11cb2bc60f139ea0fa2016afb8d",
+        "materials": [
+          "HD_RiverBank",
+          "HD_RiverWater"
+        ],
+        "adaptation": "Selected source banks Plane/Plane.001 and source water Plane.002 isolated from original scene. Banks baked from actual Catmull-Clark level1 and procedural Blender CLOUDS displacement matching original .21 strength/.65 noise scale/depth8, then locally decimated. Water baked from original built-in Ocean GENERATE, repeat1x4, PHILLIPS, spatial_size19, wind30, wave_scale .05, choppiness1, time20, reduced grid resolution 4 or3. No source script, particle simulation, source image, cached Ocean files or other scene geometry. Centered and fitted combined X/Z extents; modest vertical relief adaptation. Separate CC BY-SA 3.0 derivative; new independent material/shader avoids uncertain tutorial imagery.",
+        "file": "muddy_river_segment.glb",
+        "source_baked_bounds_blender_min": [
+          -22.95108413696289,
+          -34.72925567626953,
+          -0.2850193977355957
+        ],
+        "source_baked_bounds_blender_max": [
+          18.000961303710938,
+          34.954891204833984,
+          1.0890194177627563
+        ],
+        "parts": [
+          {
+            "part": "HD_RiverBankLeft",
+            "baked_triangles_before_reduction": 4960,
+            "triangles": 1487,
+            "bounds_blender_min": [
+              -10.172439575195312,
+              -15.466252326965332,
+              0.0
+            ],
+            "bounds_blender_max": [
+              4.588160037994385,
+              17.0,
+              0.8297988176345825
+            ]
+          },
+          {
+            "part": "HD_RiverBankRight",
+            "baked_triangles_before_reduction": 4960,
+            "triangles": 1487,
+            "bounds_blender_min": [
+              5.528660774230957,
+              -16.45156478881836,
+              0.0
+            ],
+            "bounds_blender_max": [
+              10.172439575195312,
+              16.342161178588867,
+              0.8297988176345825
+            ]
+          },
+          {
+            "part": "HD_RiverWater",
+            "ocean_resolution": 4,
+            "triangles": 2048,
+            "bounds_blender_min": [
+              -3.525810718536377,
+              -17.0,
+              0.26162010431289673
+            ],
+            "bounds_blender_max": [
+              5.985020160675049,
+              16.866180419921875,
+              0.32732030749320984
+            ]
+          }
+        ],
+        "prior_water_version": {
+          "sha256": "8ccfdb594c833ed7b1cac44a272caa7e5a26775ed81b4fd12f041a694017e522",
+          "bytes": 53236,
+          "triangles": 2482,
+          "water_plane_bounds_godot": [
+            [
+              -3.48,
+              0.2109234631061554,
+              -16.8
+            ],
+            [
+              6,
+              0.2109234631061554,
+              16.8
+            ]
+          ]
+        }
+      },
+      {
+        "file": "muddy_river_segment_lod.glb",
+        "bytes": 59128,
+        "triangles": 2632,
+        "source_baked_bounds_blender_min": [
+          -22.95108413696289,
+          -34.72705078125,
+          -0.2850193977355957
+        ],
+        "source_baked_bounds_blender_max": [
+          18.000404357910156,
+          34.954891204833984,
+          1.0907115936279297
+        ],
+        "bounds_blender_min": [
+          -10.172439575195312,
+          -17.0,
+          0.0
+        ],
+        "bounds_blender_max": [
+          10.172439575195312,
+          16.999998092651367,
+          0.8308206796646118
+        ],
+        "parts": [
+          {
+            "part": "HD_RiverBankLeft",
+            "baked_triangles_before_reduction": 4960,
+            "triangles": 992,
+            "bounds_blender_min": [
+              -10.172439575195312,
+              -15.4656343460083,
+              0.0
+            ],
+            "bounds_blender_max": [
+              4.588360786437988,
+              16.999998092651367,
+              0.8308206796646118
+            ]
+          },
+          {
+            "part": "HD_RiverBankRight",
+            "baked_triangles_before_reduction": 4960,
+            "triangles": 992,
+            "bounds_blender_min": [
+              5.528874397277832,
+              -16.459444046020508,
+              0.0
+            ],
+            "bounds_blender_max": [
+              10.172439575195312,
+              16.342588424682617,
+              0.8308206796646118
+            ]
+          },
+          {
+            "part": "HD_RiverWater",
+            "ocean_resolution": 3,
+            "triangles": 648,
+            "bounds_blender_min": [
+              -3.5261354446411133,
+              -17.0,
+              0.26353341341018677
+            ],
+            "bounds_blender_max": [
+              5.985654830932617,
+              16.865100860595703,
+              0.32129573822021484
+            ]
+          }
+        ],
+        "asset": "muddy_river_segment_lod.glb",
+        "sha256": "a2f70ed35058b5b06ab2414f5fd5b37932350e0b89e6e7a58d4c327d3bc67a1e",
+        "objects": [
+          "HD_RiverBankLeft",
+          "HD_RiverBankRight",
+          "HD_RiverWater"
+        ],
+        "adaptation": "Selected source banks Plane/Plane.001 and source water Plane.002 isolated from original scene. Banks baked from actual Catmull-Clark level1 and procedural Blender CLOUDS displacement matching original .21 strength/.65 noise scale/depth8, then locally decimated. Water baked from original built-in Ocean GENERATE, repeat1x4, PHILLIPS, spatial_size19, wind30, wave_scale .05, choppiness1, time20, reduced grid resolution 4 or3. No source script, particle simulation, source image, cached Ocean files or other scene geometry. Centered and fitted combined X/Z extents; modest vertical relief adaptation. Separate CC BY-SA 3.0 derivative; new independent material/shader avoids uncertain tutorial imagery."
+      },
+      {
+        "asset": "muddy_river_bank_heights.json",
+        "sha256": "ef718bcc10d82910cba501414a0edd31d4985adba09bbb73274e0d533f3ca1b6",
+        "bytes": 22996,
+        "adaptation": "49\u00d781 height grid rasterized from the two baked source bank triangle surfaces, to ground actual imported foliage; separate CC BY-SA 3.0 derivative data."
+      }
+    ]
+  },
+  {
+    "source_file": "Broadway.zip",
+    "author": "Rendars",
+    "license": "CC0 1.0",
+    "source_url": "https://blendswap.com/blend/17729",
+    "source_bytes": 38726264,
+    "source_sha256": "8df03a2aed1b9946013a70fdaa27a00e5eeae8987f68a6c93bb886fda0a63ac1",
+    "derived": [
+      {
+        "asset": "broadway_storefront.glb",
+        "objects": [
+          "HD_BroadwayStorefront"
+        ],
+        "triangles": 5460,
+        "bounds_blender_min": [
+          -13.000000953674316,
+          -4.091396331787109,
+          0.0
+        ],
+        "bounds_blender_max": [
+          13.000000953674316,
+          4.091398239135742,
+          12.323741912841797
+        ],
+        "bytes": 319308,
+        "scale": 0.7922531101984567,
+        "sha256": "b6c928260dc682deec699e2f61b0cbeebea2d913c5e50815ace2728c51351300"
+      }
+    ]
+  },
+  {
+    "source_file": "street_lamp_01_2k.blend.zip",
+    "author": "Josh Dean",
+    "license": "CC0 1.0",
+    "source_url": "https://polyhaven.com/a/street_lamp_01",
+    "source_bytes": 9857188,
+    "source_sha256": "5a63064cb994f0d0db8a1ef88a2ff957d5426bc328c5585488b218bfe7d3d4e5",
+    "derived": [
+      {
+        "asset": "street_lamp.glb",
+        "objects": [
+          "HD_StreetLamp"
+        ],
+        "triangles": 2294,
+        "bounds_blender_min": [
+          -0.35317909717559814,
+          -0.1921153962612152,
+          0.0
+        ],
+        "bounds_blender_max": [
+          0.35317909717559814,
+          0.1921153962612152,
+          3.8699193000793457
+        ],
+        "bytes": 141892,
+        "scale": 1.0,
+        "sha256": "38e8a1a554bcb3adff41174f4b0a8c763339469c768221336c0d2ba91e3bfc0d"
+      }
+    ]
+  },
+  {
+    "source_file": "rollershutter_window_01_2k.blend.zip",
+    "author": "MP",
+    "license": "CC0 1.0",
+    "source_url": "https://polyhaven.com/a/rollershutter_window_01",
+    "source_bytes": 12424559,
+    "source_sha256": "0aff030640fc2b59e37d01fb3de769956a6a1ac72aaa0a3b2f4ab7a9eff77827",
+    "derived": [
+      {
+        "asset": "roller_shutter.glb",
+        "objects": [
+          "HD_RollerShutter"
+        ],
+        "triangles": 552,
+        "bounds_blender_min": [
+          -1.050000548362732,
+          -0.15004295110702515,
+          0.0
+        ],
+        "bounds_blender_max": [
+          1.050000548362732,
+          0.15004295110702515,
+          1.8507245779037476
+        ],
+        "bytes": 144304,
+        "scale": 1.0,
+        "sha256": "be3366804ec189e0d57b52127f8f8372d5d154d5d3623d515de2e190091d637e"
+      }
+    ]
+  }
+]

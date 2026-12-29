@@ -1,0 +1,558 @@
+{
+  "notes": "Seven user-provided Poly Haven CC0 sources. Local raw mesh copies/LOD or decimation and downsampled texture derivative; no downloads/install, model scripts disabled, no evaluated geometry-node scatter. All files in assets/environment. This manifest concerns additional assets only; original assets retained separately. Original glTF mesh topology verified structurally, not rendered in-game.",
+  "items": [
+    {
+      "source": "modular_chainlink_fence_2k",
+      "source_objects": [
+        "modular_chainlink_fence_double",
+        "modular_chainlink_fence_post",
+        "modular_chainlink_fence_post"
+      ],
+      "notes": "Source double-width panel and two posts; untouched alpha-wire faces/UVs, selectively decimated opaque stock frame/posts ~36.5%; no source Geometry Nodes.",
+      "blender_bounds_min": [
+        -1.0537314414978027,
+        -0.07470530271530151,
+        0.0
+      ],
+      "blender_bounds_max": [
+        1.0537314414978027,
+        0.07470530271530151,
+        2.5229129791259766
+      ],
+      "godot_bounds_min": [
+        -1.0537314414978027,
+        0.0,
+        -0.07470530271530151
+      ],
+      "godot_bounds_max": [
+        1.0537314414978027,
+        2.5229129791259766,
+        0.07470530271530151
+      ],
+      "dimensions_xyz_godot": [
+        2.1074628829956055,
+        2.5229129791259766,
+        0.14941060543060303
+      ],
+      "triangles": 1957,
+      "mesh_details": [
+        {
+          "name": "Fence_Wire_Panel",
+          "triangles": 30,
+          "materials": [
+            "PH_Fence_Wire_Mask"
+          ],
+          "material_faces": {
+            "PH_Fence_Wire_Mask": 15
+          }
+        },
+        {
+          "name": "Fence_DoublePanel_Frame",
+          "triangles": 1103,
+          "materials": [
+            "PH_Fence_Posts"
+          ],
+          "material_faces": {
+            "PH_Fence_Posts": 809
+          }
+        },
+        {
+          "name": "Fence_Post_1",
+          "triangles": 412,
+          "materials": [
+            "PH_Fence_Posts"
+          ],
+          "material_faces": {
+            "PH_Fence_Posts": 300
+          }
+        },
+        {
+          "name": "Fence_Post_2",
+          "triangles": 412,
+          "materials": [
+            "PH_Fence_Posts"
+          ],
+          "material_faces": {
+            "PH_Fence_Posts": 299
+          }
+        }
+      ],
+      "file": "chainlink_fence.glb",
+      "bytes": 564156,
+      "gltf_materials": [
+        {
+          "name": "PH_Fence_Posts",
+          "alphaMode": "OPAQUE"
+        },
+        {
+          "name": "PH_Fence_Wire_Mask",
+          "alphaMode": "MASK"
+        }
+      ],
+      "gltf_triangles": 1957,
+      "images": 2,
+      "primitives": 4,
+      "source_asset": "modular_chainlink_fence",
+      "source_file": "modular_chainlink_fence_2k.blend.zip",
+      "source_sha256": "a8269d921b4594b2f23b353ab430fe3a0028e275442e2cef73c0705954e3c5d5",
+      "source_bytes": 47824072,
+      "source_url": "https://polyhaven.com/a/modular_chainlink_fence",
+      "authors": [
+        "James Ray Cock",
+        "Amal Kumar (fence wire material)"
+      ],
+      "license": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "output_sha256": "e7dbdb0aa0cd2133a6650585796cc9b227490bef7875ecf2bc67715957ebff45",
+      "prior_compact_version": {
+        "sha256": "c0e4a038829bfa0271c546d21ac0ca73e6954ec6e596d3373959ed3b9dff68cc",
+        "triangles": 5322,
+        "bytes": 654432
+      },
+      "lod_validation": "All original embedded image hashes match; all primitives retain finite nonconstant UVs, index ranges, materials, and near-identical ground-centered bounds (<2 mm); fence all 24 unique wire positions match within 0.2 mm and associated UVs match to 1e-5, both posts retained; rendered appearance pending."
+    },
+    {
+      "source": "grass_medium_01_2k",
+      "source_objects": [
+        "grass_medium_01_mid_b_LOD2"
+      ],
+      "notes": "Single source mid_b LOD2 blade cluster, no evaluated grass scatter, alpha mask.",
+      "blender_bounds_min": [
+        -0.09389442205429077,
+        -0.09114988148212433,
+        0.0
+      ],
+      "blender_bounds_max": [
+        0.09389442205429077,
+        0.09114988148212433,
+        0.17772157490253448
+      ],
+      "godot_bounds_min": [
+        -0.09389442205429077,
+        0.0,
+        -0.09114988148212433
+      ],
+      "godot_bounds_max": [
+        0.09389442205429077,
+        0.17772157490253448,
+        0.09114988148212433
+      ],
+      "dimensions_xyz_godot": [
+        0.18778884410858154,
+        0.17772157490253448,
+        0.18229976296424866
+      ],
+      "triangles": 334,
+      "mesh_details": [
+        {
+          "name": "Grass_Medium_Cluster_LOD2",
+          "triangles": 334,
+          "materials": [
+            "PH_Grass_Blade_Mask"
+          ],
+          "material_faces": {
+            "PH_Grass_Blade_Mask": 177
+          }
+        }
+      ],
+      "file": "grass_medium_cluster.glb",
+      "bytes": 345352,
+      "gltf_materials": [
+        {
+          "name": "PH_Grass_Blade_Mask",
+          "alphaMode": "MASK"
+        }
+      ],
+      "gltf_triangles": 334,
+      "images": 1,
+      "primitives": 1,
+      "source_asset": "grass_medium_01",
+      "source_file": "grass_medium_01_2k.blend.zip",
+      "source_sha256": "0456c3feed9b91552b97373d1efe342af97c56522983bc6ba2f51e5233318b27",
+      "source_bytes": 21250551,
+      "source_url": "https://polyhaven.com/a/grass_medium_01",
+      "authors": [
+        "Rico Cilliers (modeling)",
+        "Rob Tuytel (photography)"
+      ],
+      "license": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "output_sha256": "ac0fbb2166072faa322027fdb335a73c87a1d320f21be6a2d5aee5f46f2598ca"
+    },
+    {
+      "source": "concrete_road_barrier_2k",
+      "source_objects": [
+        "concrete_road_barrier_LOD4"
+      ],
+      "notes": "Source LOD4 mesh, reduced albedo, roughness constant; displacement omitted.",
+      "blender_bounds_min": [
+        -0.7722297310829163,
+        -0.31753039360046387,
+        0.0
+      ],
+      "blender_bounds_max": [
+        0.7722297310829163,
+        0.31753039360046387,
+        0.8287516832351685
+      ],
+      "godot_bounds_min": [
+        -0.7722297310829163,
+        0.0,
+        -0.31753039360046387
+      ],
+      "godot_bounds_max": [
+        0.7722297310829163,
+        0.8287516832351685,
+        0.31753039360046387
+      ],
+      "dimensions_xyz_godot": [
+        1.5444594621658325,
+        0.8287516832351685,
+        0.6350607872009277
+      ],
+      "triangles": 1250,
+      "mesh_details": [
+        {
+          "name": "Road_Barrier_LOD4",
+          "triangles": 1250,
+          "materials": [
+            "PH_Barrier_Concrete"
+          ],
+          "material_faces": {
+            "PH_Barrier_Concrete": 1215
+          }
+        }
+      ],
+      "file": "concrete_road_barrier.glb",
+      "bytes": 101336,
+      "gltf_materials": [
+        {
+          "name": "PH_Barrier_Concrete",
+          "alphaMode": "OPAQUE"
+        }
+      ],
+      "gltf_triangles": 1250,
+      "images": 1,
+      "primitives": 1,
+      "source_asset": "concrete_road_barrier",
+      "source_file": "concrete_road_barrier_2k.blend.zip",
+      "source_sha256": "8ee8d16af7967cdb8c49e1b1ff1a254ec7282c8e24e33d3e59abf2dde6849f45",
+      "source_bytes": 22474666,
+      "source_url": "https://polyhaven.com/a/concrete_road_barrier",
+      "authors": [
+        "Amal Kumar"
+      ],
+      "license": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "output_sha256": "b0bad67316dabc9105e2a97da122e430590877f540e8e8c1fbde3f22b2027059"
+    },
+    {
+      "source": "modular_urban_apartments_facade_2k",
+      "source_objects": [
+        "wall_door_centered_large_01",
+        "door_centered_large_01",
+        "wall_window_centered_large_01",
+        "window_centered_large_01",
+        "cornice_standard_standard_01",
+        "crown_standard_standard_01"
+      ],
+      "notes": "Original door/window/plaster pairs arranged as a two-storey 3m-wide facade module, two trim modules; opaque dark glass avoids expensive transparency; non-evaluated modifiers.",
+      "blender_bounds_min": [
+        -1.5000019073486328,
+        -0.22749999165534973,
+        0.0
+      ],
+      "blender_bounds_max": [
+        1.5000009536743164,
+        0.22749999165534973,
+        6.950000286102295
+      ],
+      "godot_bounds_min": [
+        -1.5000019073486328,
+        0.0,
+        -0.22749999165534973
+      ],
+      "godot_bounds_max": [
+        1.5000009536743164,
+        6.950000286102295,
+        0.22749999165534973
+      ],
+      "dimensions_xyz_godot": [
+        3.000002861022949,
+        6.950000286102295,
+        0.45499998331069946
+      ],
+      "triangles": 5121,
+      "mesh_details": [
+        {
+          "name": "Apartment_Entrance_Wall",
+          "triangles": 564,
+          "materials": [
+            "PH_Apartment_Plaster"
+          ],
+          "material_faces": {
+            "PH_Apartment_Plaster": 282
+          }
+        },
+        {
+          "name": "Apartment_Entrance_Door",
+          "triangles": 1711,
+          "materials": [
+            "PH_Apartment_Frames",
+            "PH_Apartment_Glass"
+          ],
+          "material_faces": {
+            "PH_Apartment_Frames": 927,
+            "PH_Apartment_Glass": 6
+          }
+        },
+        {
+          "name": "Apartment_Window_Wall",
+          "triangles": 736,
+          "materials": [
+            "PH_Apartment_Plaster"
+          ],
+          "material_faces": {
+            "PH_Apartment_Plaster": 368
+          }
+        },
+        {
+          "name": "Apartment_Window_Frame",
+          "triangles": 1408,
+          "materials": [
+            "PH_Apartment_Frames",
+            "PH_Apartment_Glass"
+          ],
+          "material_faces": {
+            "PH_Apartment_Frames": 730,
+            "PH_Apartment_Glass": 14
+          }
+        },
+        {
+          "name": "Apartment_Cornice",
+          "triangles": 18,
+          "materials": [
+            "PH_Apartment_Trim"
+          ],
+          "material_faces": {
+            "PH_Apartment_Trim": 9
+          }
+        },
+        {
+          "name": "Apartment_Crown",
+          "triangles": 684,
+          "materials": [
+            "PH_Apartment_Crown"
+          ],
+          "material_faces": {
+            "PH_Apartment_Crown": 420
+          }
+        }
+      ],
+      "file": "urban_apartment_facade.glb",
+      "bytes": 551476,
+      "gltf_materials": [
+        {
+          "name": "PH_Apartment_Plaster",
+          "alphaMode": "OPAQUE"
+        },
+        {
+          "name": "PH_Apartment_Frames",
+          "alphaMode": "OPAQUE"
+        },
+        {
+          "name": "PH_Apartment_Glass",
+          "alphaMode": "OPAQUE"
+        },
+        {
+          "name": "PH_Apartment_Trim",
+          "alphaMode": "OPAQUE"
+        },
+        {
+          "name": "PH_Apartment_Crown",
+          "alphaMode": "OPAQUE"
+        }
+      ],
+      "gltf_triangles": 5121,
+      "images": 4,
+      "primitives": 8,
+      "source_asset": "modular_urban_apartments_facade",
+      "source_file": "modular_urban_apartments_facade_2k.blend.zip",
+      "source_sha256": "2336b3a302823a59ec9767f3c0c709c120bb5f1e715d5382eeff56e753fd80a4",
+      "source_bytes": 178391807,
+      "source_url": "https://polyhaven.com/a/modular_urban_apartments_facade",
+      "authors": [
+        "James Ray Cock"
+      ],
+      "license": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "output_sha256": "396d085b29c73d4efc14d265acec233a83c93ca4994c5b03c36a1b4e197f9fb9",
+      "geometry_orientation": "Front faces toward +Z in Godot; dominant exported visible wall/window/door normals +Z."
+    },
+    {
+      "source": "fire_hydrant_1k",
+      "source_objects": [
+        "fire_hydrant",
+        "fire_hydrant_cap_01",
+        "fire_hydrant_cap_02",
+        "fire_hydrant_cap_03",
+        "fire_hydrant_chain"
+      ],
+      "notes": "Original clean hydrant geometry/caps/chain, combined mesh with local decimation ~2.7%; reduced albedo; no aged variant.",
+      "blender_bounds_min": [
+        -0.13731175661087036,
+        -0.15887178480625153,
+        0.0
+      ],
+      "blender_bounds_max": [
+        0.13731178641319275,
+        0.15887178480625153,
+        0.799456000328064
+      ],
+      "godot_bounds_min": [
+        -0.13731175661087036,
+        0.0,
+        -0.15887178480625153
+      ],
+      "godot_bounds_max": [
+        0.13731178641319275,
+        0.799456000328064,
+        0.15887178480625153
+      ],
+      "dimensions_xyz_godot": [
+        0.2746235430240631,
+        0.799456000328064,
+        0.31774356961250305
+      ],
+      "triangles": 1164,
+      "mesh_details": [
+        {
+          "name": "Fire_Hydrant_Compact",
+          "triangles": 1164,
+          "materials": [
+            "PH_Hydrant_Painted_Metal"
+          ],
+          "material_faces": {
+            "PH_Hydrant_Painted_Metal": 1069
+          }
+        }
+      ],
+      "file": "fire_hydrant.glb",
+      "bytes": 91424,
+      "gltf_materials": [
+        {
+          "name": "PH_Hydrant_Painted_Metal",
+          "alphaMode": "OPAQUE"
+        }
+      ],
+      "gltf_triangles": 1164,
+      "images": 1,
+      "primitives": 1,
+      "source_asset": "fire_hydrant",
+      "source_file": "fire_hydrant_1k.blend.zip",
+      "source_sha256": "b2391615873ed3cc7389b1eac0725220ce21bc897b434de6fac922337dc00990",
+      "source_bytes": 23108901,
+      "source_url": "https://polyhaven.com/a/fire_hydrant",
+      "authors": [
+        "Gon\u00e7alo Fel\u00edcio"
+      ],
+      "license": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "output_sha256": "6bf010d1c3352db26fa471ba793e26f9cc0c8ac8e45ca58db1f4f4ffcf256cab",
+      "prior_compact_version": {
+        "sha256": "b390017c0fa158087c5d64b659037d378ca51cd3c93fe7993e9b0d2ea7827f8d",
+        "triangles": 3970,
+        "bytes": 171176
+      },
+      "lod_validation": "All original embedded image hashes match; all primitives retain finite nonconstant UVs, index ranges, materials, and near-identical ground-centered bounds (<2 mm); fence all 24 unique wire positions match within 0.2 mm and associated UVs match to 1e-5, both posts retained; rendered appearance pending."
+    },
+    {
+      "file": "clean_asphalt_normal.png",
+      "source_size": [
+        2048,
+        2048
+      ],
+      "size": [
+        512,
+        512
+      ],
+      "mean_rgb": [
+        0.4999362826347351,
+        0.49934327602386475,
+        0.9999563097953796
+      ],
+      "bytes": 348057,
+      "note": "Non-Color/OpenGL tangent normals; normalized after downsample; compact RGB8 PNG",
+      "source_asset": "clean_asphalt",
+      "source_file": "clean_asphalt_2k.blend.zip",
+      "source_sha256": "a7dbd01323e7f7d643d447bab5fc6dacbba7a6e07dcec4b6ce9321ee9e432b97",
+      "source_bytes": 20454228,
+      "source_url": "https://polyhaven.com/a/clean_asphalt",
+      "authors": [
+        "Dimitrios Savva"
+      ],
+      "license": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "output_sha256": "3f7a0e63e469051229d019595ad71e8e1ff47a2f2bf3422169d64f37fcd838a5"
+    },
+    {
+      "file": "overcast_soil_night_512.exr",
+      "source_size": [
+        2048,
+        1024
+      ],
+      "size": [
+        512,
+        256
+      ],
+      "source_luminance_mean_before_dim": 0.9874314665794373,
+      "source_peak_before_dim": 5.274474620819092,
+      "scale": 0.04171031539930614,
+      "tint_rgb": [
+        0.62,
+        0.78,
+        1
+      ],
+      "new_luminance_mean": 0.031363580375909805,
+      "new_peak": 0.17711220681667328,
+      "bytes": 1577801,
+      "note": "Cool dimmed derivative for subtle night reflection/background; no physical night claim.",
+      "source_asset": "overcast_soil_puresky",
+      "source_file": "overcast_soil_puresky_2k.exr",
+      "source_sha256": "e99bd5acebd71d67029e9de91fb748f9dbdc1d13d21a2705bc30c5d4dd3fb7e0",
+      "source_bytes": 18347191,
+      "source_url": "https://polyhaven.com/a/overcast_soil_puresky",
+      "authors": [
+        "Jarod Guest (sky edits)",
+        "Sergej Majboroda (original)"
+      ],
+      "license": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "output_sha256": "80c3bfc31d201aab52b633f30add4e737f72f98289de7264c35657624bb77d71"
+    },
+    {
+      "file": "clean_asphalt_diffuse.jpg",
+      "source_size": [
+        2048,
+        2048
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "bytes": 170338,
+      "note": "Downsampled source albedo; original tiling size approx 2.1m.",
+      "source_asset": "clean_asphalt",
+      "source_file": "clean_asphalt_2k.blend.zip",
+      "source_sha256": "a7dbd01323e7f7d643d447bab5fc6dacbba7a6e07dcec4b6ce9321ee9e432b97",
+      "source_bytes": 20454228,
+      "source_url": "https://polyhaven.com/a/clean_asphalt",
+      "authors": [
+        "Dimitrios Savva"
+      ],
+      "license": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "output_sha256": "429c2304a66572dcd0e1b3efa35cb0fed8c468fe94c6e70185b07a203b22dfba"
+    }
+  ]
+}

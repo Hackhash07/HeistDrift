@@ -1,0 +1,12 @@
+.godot/
+.checks/
+*.tmp
+
+.tools/
+.DS_Store
+
+# Local-only evidence, references and generated export.
+screenshots/
+visual-references/
+web-build/
+export_credentials.cfg

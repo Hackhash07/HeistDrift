@@ -40,7 +40,9 @@ var lens_effect:ColorRect
 var lens_requested:=OS.get_cmdline_user_args().has("--cinematic") and not OS.has_feature("web")
 
 var web_resize_left:=0.0
-const PLAIN_RENDER_RANGE:=340.0
+const PLAIN_RENDER_RANGE:=340.0 # rival only
+const PatrolLOD=preload("res://art/patrol_lod.gd")
+const POLICE_RENDER_RANGE:=PatrolLOD.CULL_RANGE
 var initialize_supports:=false
 
 
@@ -273,6 +275,13 @@ func step_simulation(throttle:float,steer:float,handbrake:bool,dt:float)->void:
 	if dry_fx!=null: dry_fx.tick(game.player,dt,game.started and not game.finished())
 
 
+# Only rendering state is changed; no driving/dispatch changes.
+func sync_plain_patrol(node:Node3D,car,pulse:float,cutoff:float)->void:
+	var threshold:=cutoff-5.0 if node.distant.visible else cutoff+5.0
+	var far_away:bool=car.position.distance_squared_to(game.player.position)>threshold*threshold
+	if initialize_supports and far_away:node.sync_ground_pose(car)
+	node.sync_patrol(car,pulse,far_away)
+
 func sync_world() -> void:
 	if expanded:
 		if road_only:
@@ -293,35 +302,34 @@ func sync_world() -> void:
 	beacon.sync(game)
 	player.cargo.visible = game.mission and game.stage != Run.PICKUP
 	police.visible = game.stage == Run.HUNT or (game.hard_mode and game.stage==Run.RETURN)
-	if plain_asphalt:police.visible=police.visible and game.police.position.distance_squared_to(game.player.position)<PLAIN_RENDER_RANGE*PLAIN_RENDER_RANGE
+	if plain_asphalt:police.visible=police.visible and game.police.position.distance_squared_to(game.player.position)<POLICE_RENDER_RANGE*POLICE_RENDER_RANGE
 	player.sync(game.player, pulse)
 	if rival_visual!=null:
 		rival_visual.visible=game.rival!=null and game.rival.gap(game.player)<PLAIN_RENDER_RANGE
 		if rival_visual.visible:rival_visual.sync(game.rival.car,pulse)
 	if not road_only: spray.emit_slip(game.player.sliding and not game.finished(),game.player.velocity.length(),game.player.wet_road,game.player.surface_grip)
-	police.sync(game.police, pulse)
+	var web_budget:=OS.has_feature("web") or RenderingServer.get_current_rendering_method()=="gl_compatibility"
+	var cutoff:=42.0 if hud.mobile_mode else (52.0 if web_budget else 70.0)
+	# Primary cruiser uses the same near/far geometry as all backups.
+	if plain_asphalt:
+		if police.visible:
+			sync_plain_patrol(police,game.police,pulse,cutoff)
+		elif initialize_supports:police.sync_ground_pose(game.police)
+	else:police.sync(game.police,pulse)
 	if game.stage!=Run.HUNT or (plain_asphalt and game.police.position.distance_squared_to(game.player.position)>55.0*55.0):
 		police.blue.light_energy = 0.0
 		police.red.light_energy = 0.0
-	var web_budget:=OS.has_feature("web") or RenderingServer.get_current_rendering_method()=="gl_compatibility"
 	for i in backup.size():
 		var node = backup[i]
 		var show := game.hard_mode and (game.stage==Run.HUNT or game.stage==Run.RETURN) and game.squad.active[i+1]
-		var render_range := PLAIN_RENDER_RANGE if plain_asphalt else (430.0 if game.metro and not game.mission else 210.0)
+		var render_range := POLICE_RENDER_RANGE if plain_asphalt else (430.0 if game.metro and not game.mission else 210.0)
 		node.visible = show and game.squad.cars[i+1].position.distance_squared_to(game.player.position)<render_range*render_range
 		var pose := Vector4(100000,100000,1,0)
 		if node.visible:
 			var car = game.squad.cars[i+1]
 			var phase:=0.5+0.49*sin(game.elapsed*18.0+i*2.4) if plain_asphalt else (1.0-pulse if i==0 else pulse)
 			if plain_asphalt:
-				# The full 156-car simulation is untouched. Do not draw all
-				# detailed meshes on the ready screen; initialize wheel
-				# supports once, then use hysteretic distance-based detail.
-				var cutoff:=42.0 if hud.mobile_mode else (52.0 if web_budget else 70.0)
-				var threshold:=cutoff-5.0 if node.distant.visible else cutoff+5.0
-				var far_away:bool=car.position.distance_squared_to(game.player.position)>threshold*threshold
-				if initialize_supports and far_away:node.sync_ground_pose(car)
-				node.sync_patrol(car,phase,far_away)
+				sync_plain_patrol(node,car,phase,cutoff)
 			else:node.sync(car,phase)
 			pose = Vector4(car.position.x,car.position.y,car.forward().x,car.forward().y)
 			if game.stage!=Run.HUNT or (plain_asphalt and car.position.distance_squared_to(game.player.position)>55.0*55.0):

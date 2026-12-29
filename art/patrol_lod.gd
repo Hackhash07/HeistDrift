@@ -4,6 +4,14 @@ extends RefCounted
 # the close cruiser meshes, spokes, seam strips, brake details or cabin
 # components. One cached vertex-colored surface for the very large fleet.
 static var shared:ArrayMesh
+# CPU culling stays beyond the shader's camera-distance fade. The police
+# dispatcher already recycles units outside 550m, never inside this range.
+const FADE_START:=335.0
+const FADE_END:=415.0
+const CULL_RANGE:=430.0
+
+static func visibility_at(camera_range:float)->float:
+	return 1.0-smoothstep(FADE_START,FADE_END,camera_range)
 
 static func append(tool:SurfaceTool,mesh:Mesh,pose:Transform3D,tint:Color)->void:
 	for vertex in mesh.get_faces():
@@ -76,12 +84,10 @@ static func mesh_for(_chassis:Node3D,wheels:Array)->ArrayMesh:
 		append(tool,tire,Transform3D(Basis(Vector3.RIGHT,PI/2),wheel.position),Color("15171a"))
 		append(tool,rim,Transform3D(Basis(Vector3.RIGHT,PI/2),wheel.position),Color("777e85"))
 	tool.generate_normals()
-	var mat:=StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo=true
-	mat.vertex_color_is_srgb=true
-	mat.roughness=0.44
-	mat.metallic=0.08
-	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	var mat:=ShaderMaterial.new()
+	mat.shader=preload("res://art/patrol_distance.gdshader")
+	mat.set_shader_parameter("fade_start",FADE_START)
+	mat.set_shader_parameter("fade_end",FADE_END)
 	tool.set_material(mat)
 	shared=tool.commit()
 	return shared

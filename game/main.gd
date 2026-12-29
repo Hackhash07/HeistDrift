@@ -7,6 +7,7 @@ const DebugRoute = preload("res://art/debug_route.gd")
 const TireMarks = preload("res://art/tire_marks.gd")
 const Hud = preload("res://game/hud.gd")
 const Pursuit = preload("res://ai/pursuit.gd")
+const Touch = preload("res://game/chase_touch.gd")
 
 var game := Run.new()
 var city := City.new()
@@ -29,11 +30,19 @@ var sound := preload("res://game/sound.gd").new()
 var hud := Hud.new()
 var rain := ColorRect.new()
 var dry_fx:Node3D
+var touch:Touch
+var portrait_camera_active:=false
+var web_resize_left:=0.0
+const PLAIN_RENDER_RANGE:=340.0
 
 
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
+	if OS.has_feature("web"):
+		get_window().content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+		get_window().content_scale_aspect=Window.CONTENT_SCALE_ASPECT_EXPAND
+		scale_web_window()
 	city.expanded=expanded
 	city.road_only=road_only
 	city.plain_asphalt=plain_asphalt
@@ -58,13 +67,7 @@ func _ready() -> void:
 	add_child(police)
 	police.build(true)
 	if road_only: police.body_finish.set_shader_parameter("daylight",true)
-	for i in range(19 if plain_asphalt else (21 if expanded else 3)):
-		var unit := Vehicle.new()
-		add_child(unit)
-		unit.build(true)
-		if road_only: unit.body_finish.set_shader_parameter("daylight",true)
-		unit.visible = false
-		backup.append(unit)
+
 	if expanded and not road_only:
 		for i in Run.Traffic.COUNT:
 			var civilian:=preload("res://art/commuter.gd").new()
@@ -89,7 +92,14 @@ func _ready() -> void:
 	add_child(hud)
 	hud.follow_camera=camera
 	hud.drone_preview=not road_only and city.outside.drone_preview_enabled
-	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	touch=Touch.new()
+	add_child(touch)
+	touch.restart_requested.connect(func():reset(game.mission,game.damage_capture))
+	touch.mute_requested.connect(toggle_sound)
+	touch.mode_changed.connect(apply_touch_layout)
+	get_viewport().size_changed.connect(refresh_touch_layout)
+	refresh_touch_layout()
 	reset()
 
 
@@ -97,11 +107,74 @@ func reset(mission := false, damage_rule := true) -> void:
 	if not game.mission: hud.best_survival = maxf(hud.best_survival,game.elapsed)
 	marks.reset()
 	if dry_fx!=null: dry_fx.reset()
+	if touch!=null:touch.clear_holds()
+	portrait_camera_active=false
 	game = Run.new(true, mission,hard_mode,expanded,true,damage_rule,road_only,plain_asphalt)
 	hud.game = game
+	ensure_police_pool()
 	sync_world()
 	path_view.visible = hud.debug_on and game.stage == Run.HUNT
 	update_camera(1.0)
+
+
+func ensure_police_pool()->void:
+	# Render actors match the actual simulation fleet, not a historical
+	# hard-coded 19 backups. Legacy city and compact modes remain exact.
+	var wanted:=game.squad.cars.size()-1 if game.squad!=null else 0
+	while backup.size()<wanted:
+		var unit:=Vehicle.new()
+		add_child(unit)
+		unit.build(true)
+		if road_only:unit.body_finish.set_shader_parameter("daylight",true)
+		unit.visible=false
+		backup.append(unit)
+	while backup.size()>wanted:
+		var old:Node3D=backup.pop_back()
+		remove_child(old);old.queue_free()
+
+
+func scale_web_window()->void:
+	if not OS.has_feature("web"):return
+	var value:Variant=JavaScriptBridge.eval("JSON.stringify([window.innerWidth,window.innerHeight])",true)
+	if not value is String:return
+	var css:Variant=JSON.parse_string(value)
+	if not css is Array or css.size()!=2:return
+	var logical:=Vector2i(maxi(280,int(css[0])),maxi(260,int(css[1])))
+	if get_window().content_scale_size!=logical:get_window().content_scale_size=logical
+
+
+func refresh_touch_layout()->void:
+	if touch==null:return
+	if OS.has_feature("web"):scale_web_window()
+	touch.configure(get_viewport().get_visible_rect().size)
+	apply_touch_layout()
+
+
+func apply_touch_layout()->void:
+	if touch==null:return
+	var view:=get_viewport().get_visible_rect().size
+	if view.x<1 or view.y<1:return
+	hud.mobile_mode=touch.touch_mode
+	hud.position=Vector2.ZERO
+	if hud.mobile_mode:
+		hud.scale=Vector2.ONE
+		hud.size=view
+	else:
+		# Keep every original desktop HUD coordinate and control in its
+		# 1920×1080 design space, regardless of CSS canvas dimensions.
+		hud.size=Vector2(1920,1080)
+		hud.scale=view/Vector2(1920,1080)
+	camera.keep_aspect=Camera3D.KEEP_WIDTH if hud.mobile_mode and view.y>view.x else Camera3D.KEEP_HEIGHT
+	portrait_camera_active=false
+	hud.queue_redraw()
+
+
+func toggle_sound()->void:
+	sound.muted=not sound.muted
+	hud.muted=sound.muted
+	if touch!=null:
+		touch.muted=sound.muted
+		touch.queue_redraw()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -122,8 +195,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_Z:
 			if hud.overview and Metro.enabled and not plain_asphalt: hud.metro_atlas=not hud.metro_atlas
 		KEY_M:
-			sound.muted = not sound.muted
-			hud.muted = sound.muted
+			toggle_sound()
 		KEY_ESCAPE:
 			shutdown()
 
@@ -135,7 +207,13 @@ func held(key: Key, arrow: Key) -> float:
 func _physics_process(dt: float) -> void:
 	var throttle := held(KEY_W, KEY_UP) - held(KEY_S, KEY_DOWN)
 	var steer := held(KEY_D, KEY_RIGHT) - held(KEY_A, KEY_LEFT)
-	step_simulation(throttle,steer,Input.is_key_pressed(KEY_SPACE),dt)
+	var handbrake:=Input.is_key_pressed(KEY_SPACE)
+	if touch!=null and touch.touch_mode:
+		var state:=touch.state()
+		throttle=clampf(throttle+float(state.throttle),-1.0,1.0)
+		steer=clampf(steer+float(state.turn),-1.0,1.0)
+		handbrake=handbrake or bool(state.drift)
+	step_simulation(throttle,steer,handbrake,dt)
 
 
 func step_simulation(throttle:float,steer:float,handbrake:bool,dt:float)->void:
@@ -162,23 +240,24 @@ func sync_world() -> void:
 	beacon.sync(game)
 	player.cargo.visible = game.mission and game.stage != Run.PICKUP
 	police.visible = game.stage == Run.HUNT or (game.hard_mode and game.stage==Run.RETURN)
+	if plain_asphalt:police.visible=police.visible and game.police.position.distance_squared_to(game.player.position)<PLAIN_RENDER_RANGE*PLAIN_RENDER_RANGE
 	player.sync(game.player, pulse)
 	if not road_only: spray.emit_slip(game.player.sliding and not game.finished(),game.player.velocity.length(),game.player.wet_road,game.player.surface_grip)
 	police.sync(game.police, pulse)
-	if game.stage!=Run.HUNT:
+	if game.stage!=Run.HUNT or (plain_asphalt and game.police.position.distance_squared_to(game.player.position)>55.0*55.0):
 		police.blue.light_energy = 0.0
 		police.red.light_energy = 0.0
 	for i in backup.size():
 		var node = backup[i]
 		var show := game.hard_mode and (game.stage==Run.HUNT or game.stage==Run.RETURN) and game.squad.active[i+1]
-		var render_range := 430.0 if game.metro and not game.mission else 210.0
+		var render_range := PLAIN_RENDER_RANGE if plain_asphalt else (430.0 if game.metro and not game.mission else 210.0)
 		node.visible = show and game.squad.cars[i+1].position.distance_squared_to(game.player.position)<render_range*render_range
 		var pose := Vector4(100000,100000,1,0)
 		if node.visible:
 			var car = game.squad.cars[i+1]
 			node.sync(car,1.0-pulse if i==0 else pulse)
 			pose = Vector4(car.position.x,car.position.y,car.forward().x,car.forward().y)
-			if game.stage!=Run.HUNT:
+			if game.stage!=Run.HUNT or (plain_asphalt and car.position.distance_squared_to(game.player.position)>55.0*55.0):
 				node.blue.light_energy = 0.0
 				node.red.light_energy = 0.0
 		if i<3 and not game.metro and not road_only: city.road.set_shader_parameter("patrol_%d" % (i+1),pose)
@@ -214,6 +293,11 @@ func sync_world() -> void:
 
 
 func _process(dt: float) -> void:
+	if OS.has_feature("web"):
+		web_resize_left-=dt
+		if web_resize_left<=0.0:
+			web_resize_left=0.40
+			scale_web_window()
 	sound.sync(game,dt)
 	city.update_atmosphere(game.player.position,dt)
 	update_camera(1.0 - exp(-dt * 8.5))
@@ -223,8 +307,44 @@ func update_camera(blend: float) -> void:
 	city.env.fog_enabled = not hud.overview
 	rain.visible = not road_only and not hud.overview
 	var distance := game.nearest_gap() if game.stage==Run.HUNT else 99.0
-	camera.follow(game.player,hud.overview,blend,distance,not game.started,game.pursuit.state==Pursuit.CAUGHT)
+	var view:=get_viewport().get_visible_rect().size
+	var mobile_rear:=touch!=null and touch.touch_mode and bool(touch.state().rear)
+	var rear:=mobile_rear or Input.is_key_pressed(KEY_SHIFT)
+	var side_key:=Input.is_physical_key_pressed(KEY_Q) or Input.is_physical_key_pressed(KEY_E)
+	var portrait:=plain_asphalt and hud.mobile_mode and view.y>view.x and not hud.overview and not rear and not side_key
+	if portrait:
+		portrait_follow(blend)
+	else:
+		portrait_camera_active=false
+		camera.follow(game.player,hud.overview,blend,distance,not game.started,game.pursuit.state==Pursuit.CAUGHT,1 if mobile_rear else -1)
 	beacon.update_label(game,camera,hud.overview)
+
+
+# Dedicated portrait composition only on the continuous dry asphalt;
+# the original desktop chase camera remains untouched. Directly project
+# the actual source car above thumb controls, with a low road-heavy horizon.
+func portrait_follow(blend:float)->void:
+	var car:=game.player
+	camera.keep_aspect=Camera3D.KEEP_WIDTH
+	camera.projection=Camera3D.PROJECTION_PERSPECTIVE
+	camera.near=0.08
+	var pace:=smoothstep(1.0,car.speed_limit(),car.velocity.length())
+	var direction:=car.forward()
+	if car.velocity.dot(direction)>3.0:direction=direction.lerp(car.velocity.normalized(),0.32).normalized()
+	if not portrait_camera_active:
+		camera.heading=direction.angle()
+		portrait_camera_active=true
+	elif not game.finished():camera.heading=lerp_angle(camera.heading,direction.angle(),blend)
+	var ahead:=Vector2.from_angle(camera.heading)
+	var axis:=Vector3(ahead.x,0.0,ahead.y)
+	var anchor:=Vector3(car.position.x,0.0,car.position.y)
+	camera.fov=49.0+pace*4.0
+	camera.arm=5.20+pace*0.48
+	camera.position=anchor-axis*camera.arm+Vector3.UP*(3.65+pace*0.28)
+	var view:=get_viewport().get_visible_rect().size
+	var compact_height:=clampf(2.16-view.y/maxf(1.0,view.x),0.0,0.45)
+	var look_ahead:=maxf(0.65,2.1+pace*1.15-compact_height*7.1)
+	camera.safe_look(anchor+axis*look_ahead+Vector3.UP*0.38,axis)
 
 
 func _notification(what: int) -> void:

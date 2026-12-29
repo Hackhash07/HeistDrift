@@ -16,6 +16,9 @@ const RADIO_TTL := 4.0
 const MIN_CONTACT_RATE := 0.36
 const MOBILE := 20
 const TOTAL := 22
+const PLAIN_MOBILE := 36
+var mobile_count:=MOBILE
+var expanded_plain_fleet:=true
 const OVERLAP_REACH_SQ := 23.0
 var metro := false
 var open_road := false
@@ -54,6 +57,7 @@ var pressure_director := true
 # not the player's exact live pose, and keep going instead of U-turning.
 const WAVE_ROLES := [3,6,12,13,14,15,18,19]
 const PLAIN_WAVE_ROLES := [1,2,3,6,12,13,14,15,18,19]
+const PLAIN_LARGE_WAVE_ROLES := [1,2,3,6,12,13,14,15,18,19,20,21,22,23,24,25,26,27]
 const WAVE_GAP := 3.5
 const WAVE_SOURCE_MIN := 245.0
 const WAVE_DEST_MIN := 190.0
@@ -116,6 +120,7 @@ var yielding: Array[bool] = []
 
 func _init(primary: Car, controller: Chaser, status: Pursuit, expanded := false) -> void:
 	metro = expanded
+	mobile_count=MOBILE if expanded else 4
 	team = status
 	cars.append(primary)
 	drivers.append(controller)
@@ -148,45 +153,111 @@ func _init(primary: Car, controller: Chaser, status: Pursuit, expanded := false)
 			var extra_driver := Chaser.new()
 			extra_driver.district = true
 			drivers.append(extra_driver)
-	for i in cars.size():
-		sweeps.append(0)
-		var eye := Pursuit.new()
-		eye.district = true
-		eyes.append(eye)
-		active.append(i==0)
-		own_sight_at.append(-INF)
-		radio_following.append(false)
-		yielding.append(false)
-		dispatch_unit_at.append(-INF)
-		wave_active.append(false)
-		wave_adjust_at.append(-INF)
-		wave_join_active.append(false)
-		wave_join.append(Vector2.ZERO)
-		wave_adjusting.append(false)
-		wave_adjust_sample.append(Vector2.ZERO)
-		wave_adjust_motion.append(Vector2.ZERO)
-		wave_adjust_radio.append(false)
-		wave_goal.append(Vector2.ZERO)
-		wave_direction.append(Vector2.ZERO)
-		ambient_patrol.append(false)
-		ambient_goal.append(Vector2.ZERO)
-		ambient_turn.append(Vector2.ZERO)
-		approach_kind.append(0)
-		approach_target.append(Vector2.ZERO)
-		intercepting.append(false)
-		intercept_targets.append(Vector2.ZERO)
-		last_damage_at.append(-INF)
-		drivers[i].cruise = 22.2 if i==0 else (19.4 if i==3 else 18.4)
+	for i in cars.size():append_state(i)
+
+func append_state(i:int)->void:
+	sweeps.append(0)
+	var eye := Pursuit.new()
+	eye.district = true
+	eye.open_view=open_road
+	eyes.append(eye)
+	active.append(i==0)
+	own_sight_at.append(-INF)
+	radio_following.append(false)
+	yielding.append(false)
+	dispatch_unit_at.append(-INF)
+	wave_active.append(false)
+	wave_adjust_at.append(-INF)
+	wave_join_active.append(false)
+	wave_join.append(Vector2.ZERO)
+	wave_adjusting.append(false)
+	wave_adjust_sample.append(Vector2.ZERO)
+	wave_adjust_motion.append(Vector2.ZERO)
+	wave_adjust_radio.append(false)
+	wave_goal.append(Vector2.ZERO)
+	wave_direction.append(Vector2.ZERO)
+	ambient_patrol.append(false)
+	ambient_goal.append(Vector2.ZERO)
+	ambient_turn.append(Vector2.ZERO)
+	approach_kind.append(0)
+	approach_target.append(Vector2.ZERO)
+	intercepting.append(false)
+	intercept_targets.append(Vector2.ZERO)
+	last_damage_at.append(-INF)
+	drivers[i].cruise = 22.2 if i==0 else (19.4 if i==3 else 18.4)
+# The default plain chase has one real mobile object per fleet slot.
+# Legacy Metro still has twenty mobile and two parked objects. A matched
+# 20-car fixture can explicitly disable the enlarged default pool.
+func prepare_plain_pool()->void:
+	if not plain_asphalt:return
+	var wanted:=PLAIN_MOBILE if expanded_plain_fleet and plain_front_waves else MOBILE
+	if wanted==mobile_count:return
+	mobile_count=wanted
+	if wanted==PLAIN_MOBILE:
+		# Replace the two historical inactive parked slots with real cars.
+		for i in range(MOBILE,mini(cars.size(),TOTAL)):
+			var replacement:=Car.new()
+			replacement.district=true
+			cars[i]=replacement
+		while cars.size()<wanted:
+			var car:=Car.new()
+			car.district=true
+			var driver:=Chaser.new()
+			driver.district=true
+			cars.append(car)
+			drivers.append(driver)
+			append_state(cars.size()-1)
+	else:
+		cars.resize(TOTAL)
+		drivers.resize(TOTAL)
+		eyes.resize(TOTAL)
+		active.resize(TOTAL)
+		sweeps.resize(TOTAL)
+		own_sight_at.resize(TOTAL)
+		radio_following.resize(TOTAL)
+		yielding.resize(TOTAL)
+		dispatch_unit_at.resize(TOTAL)
+		wave_active.resize(TOTAL)
+		wave_adjust_at.resize(TOTAL)
+		wave_join_active.resize(TOTAL)
+		wave_join.resize(TOTAL)
+		wave_adjusting.resize(TOTAL)
+		wave_adjust_sample.resize(TOTAL)
+		wave_adjust_motion.resize(TOTAL)
+		wave_adjust_radio.resize(TOTAL)
+		wave_goal.resize(TOTAL)
+		wave_direction.resize(TOTAL)
+		ambient_patrol.resize(TOTAL)
+		ambient_goal.resize(TOTAL)
+		ambient_turn.resize(TOTAL)
+		approach_kind.resize(TOTAL)
+		approach_target.resize(TOTAL)
+		intercepting.resize(TOTAL)
+		intercept_targets.resize(TOTAL)
+		last_damage_at.resize(TOTAL)
+		for i in range(MOBILE,TOTAL):
+			var parked:=Car.new()
+			parked.district=true
+			parked.parked=true
+			parked.position=Vector2(-72,28.25+float(i-MOBILE)*4.19)
+			parked.heading=PI*0.5-0.60
+			cars[i]=parked
+
+func wave_roles()->Array:
+	if plain_asphalt and plain_front_waves:
+		return PLAIN_LARGE_WAVE_ROLES if mobile_count> MOBILE else PLAIN_WAVE_ROLES
+	return WAVE_ROLES
+
 
 func start(report: Vector2) -> void:
 	if metro:
 		active.fill(true)
-		for i in range(4,MOBILE):
+		for i in range(4,mobile_count):
 			drivers[i].cruise = 19.0+float(i%4)
 	team.last_seen = report
 	for i in cars.size():
 		eyes[i].last_seen = report
-		if not (metro and i>=MOBILE): drivers[i].plan(cars[i].position,report)
+		if not (metro and i>=mobile_count): drivers[i].plan(cars[i].position,report)
 
 # Endless mode has a distributed starting formation on legal roads,
 # independent of crossing any marker. The damage-only chase additionally
@@ -195,6 +266,7 @@ func start(report: Vector2) -> void:
 func start_chase(report: Vector2, direction: Vector2, sport_dynamics := false, damage_rule := true) -> void:
 	endless = true
 	damage_capture = damage_rule
+	prepare_plain_pool()
 	wave_active.fill(false)
 	wave_join_active.fill(false)
 	var offsets := [Vector2(-23,0),Vector2(94,72),Vector2(112,-72),
@@ -226,7 +298,17 @@ func start_chase(report: Vector2, direction: Vector2, sport_dynamics := false, d
 			offsets[13]=Vector2(242,10)
 			offsets[14]=Vector2(124,58)
 			offsets[15]=Vector2(148,-64)
-	for i in MOBILE:
+	if mobile_count> MOBILE:
+		# Six additional front/flank approaches, two distant wave reserves,
+		# eight distributed rear/side units. Distinct footprints and no
+		# parked barriers; the nearest newly added car still has distance.
+		offsets.append_array([Vector2(108,-28),Vector2(186,26),
+			Vector2(264,-38),Vector2(340,58),Vector2(404,-72),
+			Vector2(478,102),Vector2(-710,235),Vector2(744,-135),
+			Vector2(-58,34),Vector2(-68,-36),Vector2(-112,65),
+			Vector2(-118,-70),Vector2(-188,150),Vector2(-214,-158),
+			Vector2(-320,220),Vector2(-340,-235)])
+	for i in mobile_count:
 		var car := cars[i]
 		var offset:Vector2 = offsets[i]
 		var pos := report+direction*offset.x+direction.orthogonal()*offset.y
@@ -234,8 +316,8 @@ func start_chase(report: Vector2, direction: Vector2, sport_dynamics := false, d
 		var route := Graph.route(car.position,report,true)
 		car.heading = (route[0]-car.position).angle() if not route.is_empty() else (report-car.position).angle()
 		if damage_capture and i in [3,6,13]: car.heading=(-direction).angle()
-		if damage_capture and plain_asphalt and plain_front_waves and i in [3,6,13,14,15]:
-			var goal:=report-direction*432.0+direction.orthogonal()*signf(offset.y)*(2.6 if i==3 else 8.0)
+		if damage_capture and plain_asphalt and plain_front_waves and (i in [3,6,13,14,15] or (mobile_count>MOBILE and i>=20 and i<=25)):
+			var goal:=report-direction*432.0+direction.orthogonal()*signf(offset.y)*(2.6 if i==3 else (6.5+float(i%3)*4.0 if i>=20 else 8.0))
 			wave_active[i]=true
 			wave_goal[i]=goal
 			wave_direction[i]=(goal-car.position).normalized()
@@ -249,11 +331,12 @@ func start_chase(report: Vector2, direction: Vector2, sport_dynamics := false, d
 	# Existing two-car half-road block stays unchanged and escapable.
 	start(report)
 	if plain_asphalt:
-		for i in range(MOBILE,TOTAL): active[i]=false
-	for i in MOBILE:
+		for i in range(mobile_count,cars.size()): active[i]=false
+	for i in mobile_count:
 		drivers[i].cruise = (31.0 if i==0 else 28.6+float(i%4)*0.8) if sport_dynamics else (30.0 if i==0 else 27.0+float(i%4)*0.8)
 		if plain_asphalt and plain_front_waves:
-			drivers[i].cruise=31.0+float(i%3)*0.4 if i in PLAIN_WAVE_ROLES else 32.4+float(i%3)*0.4
+			drivers[i].cruise=31.0+float(i%3)*0.4 if i in wave_roles() else 32.4+float(i%3)*0.4
+			if mobile_count>MOBILE and i>=28:drivers[i].cruise=30.0+float(i%3)*0.4
 		# Give the player a head start: stationary police begin rolling only
 		# when the run starts. No contact is accrued during the ready screen.
 		cars[i].velocity = Vector2.ZERO
@@ -319,7 +402,7 @@ func forward_approach(index: int, sample: Vector2, motion: Vector2) -> Dictionar
 		kind=2
 	else: return {}
 	if goal.distance_to(Block.curb(goal,Car.RADIUS+Car.AXLE+0.2,true))>0.08: return {}
-	for j in range(MOBILE,TOTAL):
+	for j in range(mobile_count,cars.size()):
 		if goal.distance_to(cars[j].position)<12.0: return {}
 	return {"kind":kind,"goal":goal}
 
@@ -381,7 +464,7 @@ func dispatch_forward(player: Car) -> void:
 	var direction:=radio_velocity.normalized()
 	var index:=-1
 	var farthest:=0.0
-	for i in range(1,MOBILE):
+	for i in range(1,mobile_count):
 		if not active[i] or elapsed-dispatch_unit_at[i]<26.0:continue
 		var unit:=cars[i]
 		if unit.position.distance_to(player.position)<DISPATCH_HIDDEN_RANGE:continue
@@ -401,7 +484,7 @@ func dispatch_forward(player: Car) -> void:
 		# far clip (480m). This is a veto, not a target choice.
 		if pos.distance_to(player.position)<DISPATCH_HIDDEN_RANGE:continue
 		var clear:=true
-		for j in TOTAL:
+		for j in cars.size():
 			if j!=index and active[j] and pos.distance_to(cars[j].position)<15.0:clear=false
 		for civilian in traffic_cars:
 			if pos.distance_to(civilian.position)<15.0:clear=false
@@ -498,7 +581,7 @@ func pressure_step(player: Car,dt: float) -> void:
 	pressure_near_count=0
 	pressure_approach_count=0
 	pressure_visible_count=0
-	for i in MOBILE:
+	for i in mobile_count:
 		if not active[i]:continue
 		var delta:=cars[i].position-player.position
 		if delta.length()<PRESSURE_NEAR:
@@ -510,17 +593,17 @@ func pressure_step(player: Car,dt: float) -> void:
 	pressure_blind=pressure_blind+dt if pressure_visible_count==0 else 0.0
 	if elapsed<pressure_at:return
 	pressure_at=elapsed+0.65
-	if pressure_near_count>=4:return
+	if pressure_near_count>=(6 if plain_asphalt and mobile_count>MOBILE else 4):return
 	var blind_need:=pressure_blind>5.0
-	if not blind_need and (pressure_near_count>=2 or (pressure_near_count+pressure_approach_count>=3 and pressure_quiet<4.0)):return
+	if not blind_need and (pressure_near_count>=(3 if plain_asphalt and mobile_count>MOBILE else 2) or (pressure_near_count+pressure_approach_count>=(5 if plain_asphalt and mobile_count>MOBILE else 3) and pressure_quiet<4.0)):return
 	# The sector is an ambient streaming cell, not a pursuit target. Current
 	# player location is otherwise used only to verify disappearance/arrival.
 	var sector:=((player.position-Vector2.ONE*36.0)/216.0).round()*216.0+Vector2.ONE*36.0
 	var fresh:=elapsed-radio_at<=RADIO_TTL and elapsed-radio_at>=RADIO_DELAY and radio_velocity.length()>=9.0
 	var index:=-1
 	var farthest:=0.0
-	for i in range(1,MOBILE):
-		if opposing_waves and i in (PLAIN_WAVE_ROLES if plain_asphalt and plain_front_waves else WAVE_ROLES):continue
+	for i in range(1,mobile_count):
+		if opposing_waves and i in wave_roles():continue
 		if not active[i] or elapsed-dispatch_unit_at[i]<18.0:continue
 		var delta:=cars[i].position-player.position
 		if delta.length()<PRESSURE_SOURCE_MIN or delta.normalized().dot(cars[i].velocity-player.velocity)<-9.0:continue
@@ -538,7 +621,7 @@ func pressure_step(player: Car,dt: float) -> void:
 		var heading:Vector2=pose.heading
 		if not pressure_hidden(player.position,pos,PRESSURE_DEST_MIN):continue
 		var clear:=true
-		for j in TOTAL:
+		for j in cars.size():
 			if j!=index and active[j] and pos.distance_to(cars[j].position)<15.0:clear=false
 		for civilian in traffic_cars:
 			if pos.distance_to(civilian.position)<15.0:clear=false
@@ -626,7 +709,7 @@ func wave_pose(anchor: Vector2, direction: Vector2, sequence: int, attempt: int)
 	if not Block.line_clear(pos-incoming*5.0,pos+incoming*25.0,Car.RADIUS+0.2,true):return {}
 	# Both stationary roadblocks remain untouched; crossing its half-road is
 	# not a valid dispatch pose or a forced road closure.
-	for i in range(MOBILE,TOTAL):
+	for i in range(mobile_count,cars.size()):
 		if pos.distance_to(cars[i].position)<20.0:return {}
 	return {"position":pos,"heading":incoming,"goal":goal,"kind":kind}
 
@@ -685,7 +768,7 @@ func wave_step(player: Car) -> void:
 	var anchor:=wave_anchor(player.position,direction)
 	wave_coverage=0
 	wave_visible=0
-	for i in MOBILE:
+	for i in mobile_count:
 		if not active[i]:continue
 		var unit:=cars[i]
 		var delta:=unit.position-player.position
@@ -698,12 +781,12 @@ func wave_step(player: Car) -> void:
 	wave_at=elapsed+0.65
 	# Keep a staggered pipeline rather than flooding an intersection. The
 	# original 12 pursuit units continue their own visibility/radio chase.
-	if wave_coverage>=3:return
+	if wave_coverage>=(5 if plain_asphalt and mobile_count>MOBILE else 3):return
 	if player.velocity.length()<5.0 and wave_coverage>=1:return
 	if not forward_dispatches.is_empty() and elapsed-float(forward_dispatches.back().time)<1.25:return
 	var index:=-1
 	var farthest:=0.0
-	for i in (PLAIN_WAVE_ROLES if plain_asphalt and plain_front_waves else WAVE_ROLES):
+	for i in wave_roles():
 		if not active[i] or elapsed-dispatch_unit_at[i]<15.0:continue
 		var unit:=cars[i]
 		var diff:=unit.position-player.position
@@ -723,7 +806,7 @@ func wave_step(player: Car) -> void:
 		# adjacent branch may use the stricter verified opaque-core veto.
 		if not pressure_hidden(player.position,pos,DISPATCH_HIDDEN_RANGE if pose.kind==5 else WAVE_DEST_MIN):continue
 		var clear:=true
-		for j in TOTAL:
+		for j in cars.size():
 			if j!=index and active[j] and pos.distance_to(cars[j].position)<15.0:clear=false
 		for civilian in traffic_cars:
 			if pos.distance_to(civilian.position)<15.0:clear=false
@@ -732,7 +815,7 @@ func wave_step(player: Car) -> void:
 		forward_dispatches.append({"unit":index,"time":elapsed,"from":car.position,"to":pos,"kind":pose.kind,"attempt":attempt,"player_position":player.position,"sector":anchor,"sequence":wave_serial,"direction":direction,"pressure":true,"wave":true,"front_coverage":wave_coverage})
 		if forward_dispatches.size()>128:forward_dispatches.pop_front()
 		wave_serial+=1
-		wave_at=elapsed+(2.5 if plain_asphalt and plain_front_waves else WAVE_GAP)
+		wave_at=elapsed+((2.0 if mobile_count>MOBILE else 2.5) if plain_asphalt and plain_front_waves else WAVE_GAP)
 		pressure_at=maxf(pressure_at,elapsed+1.25)
 		dispatch_unit_at[index]=elapsed
 		car.position=pos
@@ -766,7 +849,7 @@ func status_name(index: int) -> String:
 	if not active[index]: return "PENDING"
 	var eye := eyes[index]
 	if eye.state==Pursuit.CAUGHT or eye.contact_time>0.0 or (damage_capture and elapsed-last_damage_at[index]<0.55): return "CONTACT"
-	if metro and index>=MOBILE: return "ROADBLOCK"
+	if metro and index>=mobile_count: return "ROADBLOCK"
 	if intercepting[index]: return "INTERCEPT"
 	if eye.state==Pursuit.CHASING: return "TRACKING"
 	if yielding[index]: return "YIELDING"
@@ -797,6 +880,7 @@ func friendly_limit(index: int) -> float:
 		if j==index or not active[j]: continue
 		var other := cars[j]
 		var diff := other.position-own.position
+		if diff.length_squared()>64.0:continue
 		var ahead := own.forward().dot(diff)
 		var lateral := absf(own.forward().cross(diff))
 		if ahead>0.0 and ahead<7.5 and lateral<2.1 and own.forward().dot(other.forward())>0.75:
@@ -812,7 +896,11 @@ func collide_player(index: int, player: Car) -> void:
 	if not damage_capture or police_damage>=DAMAGE_CAP or closing<=DAMAGE_MIN_CLOSING: return
 	if elapsed-last_damage_at[index]<DAMAGE_COOLDOWN or damage_budget<0.004: return
 	# Mild scrapes are small, hard impacts are substantial but limited.
-	var severity:=clampf(0.004+(closing-DAMAGE_MIN_CLOSING)*0.0065,0.0,0.16)
+	# The enlarged solo fleet is a tougher arcade difficulty. Only actual
+	# collision energy earns this modest bonus, with the identical per-hit
+	# and per-second budget caps. Historical difficulty remains unchanged.
+	var intensity:=1.15 if plain_asphalt and mobile_count>MOBILE else 1.0
+	var severity:=clampf((0.004+(closing-DAMAGE_MIN_CLOSING)*0.0065)*intensity,0.0,0.16)
 	var added:=minf(minf(severity,damage_budget),DAMAGE_CAP-police_damage)
 	if added<=0.0:return
 	police_damage=minf(DAMAGE_CAP,police_damage+added)
@@ -870,7 +958,7 @@ func step(player: Car, dt: float) -> void:
 		intercepting[i] = false
 		wave_adjusting[i]=false
 		approach_kind[i] = 0
-		if metro and i>=MOBILE:
+		if metro and i>=mobile_count:
 			# Parked cars can detect close/visible contact, but never pretend to
 			# follow dispatch or sweep. The static collision is handled by Car.
 			unit.velocity = Vector2.ZERO

@@ -26,7 +26,7 @@ func run()->void:
 		scene.step_simulation(1,0,false,DT)
 		scene.update_camera(0.17)
 		if tick%12==0:await process_frame
-		for i in Squad.MOBILE:
+		for i in scene.game.squad.mobile_count:
 			var car:=scene.game.squad.cars[i]
 			var delta:=car.position-scene.game.player.position
 			if not took and tick>30 and delta.dot(scene.game.player.forward())>9.0 and delta.length()<65.0 and absf(delta.cross(scene.game.player.forward()))<16.0 and car.forward().dot(scene.game.player.forward())< -0.55 and car.velocity.length()>4.0:

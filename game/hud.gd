@@ -20,6 +20,7 @@ var follow_camera: Camera3D
 var playback := false
 var best_survival := 0.0
 var muted := false
+var mobile_mode:=false
 var debug_on := false
 var overview := false
 var frame_ms := 0.0
@@ -50,6 +51,9 @@ func panel(x: float, y: float, w: float, h: float, accent: Color) -> void:
 
 func _draw() -> void:
 	if game == null:
+		return
+	if mobile_mode:
+		draw_mobile()
 		return
 	var p := game.pursuit
 	var title := "STEAL THE CARGO"
@@ -231,6 +235,135 @@ func unit_tint(status: String) -> Color:
 	return Color("91c7ef")
 
 
+# Plain asphalt has its own expanded mobile fleet. Legacy Metro retains
+# 20 mobile + 2 parked roadblocks; compact hard mode has four actual cars.
+static func fleet_mobile_count(g:Run)->int:
+	if g.squad==null:return 1
+	var configured:Variant=g.squad.get("mobile_count")
+	return mini(g.squad.cars.size(),int(configured) if configured!=null else Run.Squad.MOBILE)
+
+
+# Phone layout uses true viewport CSS-sized coordinates rather than
+# shrinking the old 1920px desktop HUD. Utility and driving buttons occupy
+# their own regions below these cards.
+static func mobile_rects(view:Vector2)->Dictionary:
+	if view.y>view.x:
+		var u:=clampf(view.x/390.0,0.78,1.4)
+		var radar:=Rect2(9*u,105*u,108*u,108*u)
+		var pressure:=Rect2(view.x-137*u,105*u,128*u,108*u)
+		return {"top":Rect2(9*u,9*u,view.x-18*u,80*u),"radar":radar,
+			"status":Rect2(radar.end.x+5*u,105*u,pressure.position.x-radar.end.x-10*u,104*u),"pressure":pressure,"unit":u}
+	var u:=clampf(view.y/390.0,0.72,1.3)
+	var radar:=Rect2(view.x-211*u,78*u,100*u,100*u)
+	var pressure:=Rect2(view.x-349*u,78*u,132*u,100*u)
+	return {"top":Rect2(9*u,9*u,view.x-18*u,62*u),"radar":radar,
+		"status":Rect2(108*u,78*u,maxf(80*u,minf(192*u,pressure.position.x-119*u)),100*u),"pressure":pressure,"unit":u}
+
+func mobile_card(rect:Rect2,tint:=CYAN)->void:
+	var style:=StyleBoxFlat.new()
+	style.bg_color=Color(0.024,0.040,0.062,0.88)
+	style.border_color=Color(tint.r,tint.g,tint.b,0.54)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(10)
+	draw_style_box(style,rect)
+
+func mobile_text(p:Vector2,value:String,font_px:float,u:float,tint:=ICE,align:=0)->void:
+	var pixels:=maxi(11,roundi(font_px*u))
+	var font:=ThemeDB.fallback_font
+	var span:=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x
+	var x:=p.x-span*0.5 if align==1 else (p.x-span if align==2 else p.x)
+	draw_string(font,Vector2(x,p.y),value,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels,tint)
+
+func mobile_radar(rect:Rect2,u:float)->void:
+	mobile_card(rect,Color("65869d"))
+	var center:=rect.get_center()+Vector2(0,5*u)
+	var radius:=minf(rect.size.x,rect.size.y)*0.40
+	draw_circle(center,radius,Color("102235"))
+	draw_arc(center,radius,0,TAU,64,Color("608095"),1.2,true)
+	draw_arc(center,radius*0.5,0,TAU,48,Color("365166"),1.0,true)
+	draw_line(center-Vector2(0,radius),center+Vector2(0,radius),Color("2d4555"),1.0,true)
+	draw_line(center-Vector2(radius,0),center+Vector2(radius,0),Color("2d4555"),1.0,true)
+	mobile_text(Vector2(center.x,rect.position.y+12*u),"RADAR",11,u,MUTED,1)
+	var forward:=game.player.forward()
+	var right:=forward.orthogonal()
+	var cars:Array=game.squad.cars if game.squad!=null else [game.police]
+	var edges:Array[Dictionary]=[]
+	if game.stage==Run.HUNT:
+		for i in cars.size():
+			if game.squad!=null and not game.squad.active[i]:continue
+			var delta:Vector2=cars[i].position-game.player.position
+			var radial:=Vector2(delta.dot(right),-delta.dot(forward))
+			var color:=RED
+			if game.squad!=null:
+				color=GOLD if i>=fleet_mobile_count(game) else (Color("ff894d") if is_oncoming(game,i) else (CYAN if game.squad.intercepting[i] else RED))
+			if radial.length()<=200.0:
+				var at:=center+radial*(radius/200.0)
+				draw_circle(at,2.8*u,color)
+			elif radial.length()<430.0:
+				edges.append({"radial":radial,"distance":radial.length_squared(),"color":color})
+		edges.sort_custom(func(a,b):return a.distance<b.distance)
+		for i in mini(4,edges.size()):
+			var direction:Vector2=edges[i].radial.normalized()
+			var p:=center+direction*(radius-2*u)
+			draw_colored_polygon(PackedVector2Array([p+direction*3*u,p-direction*3*u+direction.orthogonal()*3*u,p-direction*3*u-direction.orthogonal()*3*u]),edges[i].color)
+	draw_colored_polygon(PackedVector2Array([center+Vector2(0,-5*u),center+Vector2(-4*u,4*u),center+Vector2(4*u,4*u)]),ICE)
+
+func draw_mobile()->void:
+	var boxes:=mobile_rects(size)
+	var u:float=boxes.unit
+	var top:Rect2=boxes.top
+	var portrait:=size.y>size.x
+	var p:=game.pursuit
+	var damage:=clampf(game.squad.police_damage if game.damage_capture and game.squad!=null else game.player.damage,0.0,1.0)
+	var damage_color:=RED if damage>=0.75 else (GOLD if damage>=0.35 else CYAN)
+	mobile_card(top,damage_color)
+	var left:=top.position.x+10*u
+	var center:=top.get_center().x
+	var right:=top.end.x-10*u
+	var y:=top.position.y
+	mobile_text(Vector2(left,y+15*u),"DAMAGE",11,u,MUTED)
+	mobile_text(Vector2(left,y+36*u),"%d / 100"%roundi(damage*100.0),18,u,damage_color)
+	var track:=Rect2(left,y+43*u,86*u,6*u)
+	draw_rect(track,Color("2c4153"));draw_rect(Rect2(track.position,Vector2(track.size.x*damage,track.size.y)),damage_color)
+	mobile_text(Vector2(center,y+15*u),"SURVIVED",11,u,MUTED,1)
+	mobile_text(Vector2(center,y+39*u),"%.1f s"%game.elapsed,22,u,ICE,1)
+	if portrait:mobile_text(Vector2(center,y+64*u),"BEST %.1fs"%maxf(game.elapsed,best_survival),11,u,MUTED,1)
+	mobile_text(Vector2(right,y+15*u),"SPEED",11,u,MUTED,2)
+	mobile_text(Vector2(right,y+39*u),"%d km/h"%roundi(game.player.velocity.length()*3.6),19,u,ICE,2)
+	if portrait:mobile_text(Vector2(right,y+64*u),"DRIFT %d"%roundi(game.drift_points+game.drift_chain),11,u,GOLD,2)
+	mobile_radar(boxes.radar,u)
+	var stats:=mobile_metrics(game)
+	var status:Rect2=boxes.status
+	var pressure:Rect2=boxes.pressure
+	var status_color:=RED if game.finished() else GOLD if p.state==Pursuit.LOST else CYAN
+	mobile_card(status,status_color)
+	var title:="CAUGHT" if game.finished() and p.state==Pursuit.CAUGHT else ("ESCAPED" if game.finished() else ("SEARCHING" if p.state==Pursuit.LOST else "PURSUIT"))
+	mobile_text(Vector2(status.get_center().x,status.position.y+19*u),title,12,u,status_color,1)
+	mobile_text(Vector2(status.get_center().x,status.position.y+42*u),"%dm"%roundi(stats.nearest) if is_finite(stats.nearest) else "—",21,u,ICE,1)
+	mobile_text(Vector2(status.get_center().x,status.position.y+62*u),"CLOSEST",11,u,MUTED,1)
+	mobile_text(Vector2(status.get_center().x,status.position.y+84*u),"%d TRACKING"%game.squad.seen_count if game.squad!=null else "PRIMARY",11,u,GOLD,1)
+	mobile_card(pressure,RED)
+	var active:=game.squad.count_active() if game.squad!=null else 1
+	var mobile_active:=active
+	if game.squad!=null:
+		mobile_active=0
+		for i in fleet_mobile_count(game):mobile_active+=int(game.squad.active[i])
+	mobile_text(Vector2(pressure.position.x+8*u,pressure.position.y+20*u),"%d / %d POLICE"%[mobile_active,fleet_mobile_count(game)],12,u,ICE)
+	mobile_text(Vector2(pressure.position.x+8*u,pressure.position.y+42*u),"%d NEARBY"%stats.nearby,12,u,CYAN)
+	mobile_text(Vector2(pressure.position.x+8*u,pressure.position.y+63*u),"%d CLOSING"%stats.closing,12,u,GOLD)
+	mobile_text(Vector2(pressure.position.x+8*u,pressure.position.y+84*u),"%d AHEAD"%stats.ahead,12,u,RED)
+	if not game.started and not game.finished():
+		var message:=Rect2(size.x*0.25,size.y*(0.34 if portrait else 0.46),size.x*0.50,38*u)
+		mobile_card(message,CYAN)
+		mobile_text(Vector2(message.get_center().x,message.position.y+24*u),"HOLD GO TO START",13,u,ICE,1)
+	if game.finished():
+		var message:=Rect2(size.x*0.10,size.y*(0.37 if portrait else 0.41),size.x*0.80,100*u)
+		mobile_card(message,RED if p.state==Pursuit.CAUGHT else CYAN)
+		mobile_text(Vector2(message.get_center().x,message.position.y+29*u),"VEHICLE DISABLED" if p.state==Pursuit.CAUGHT and game.damage_capture else title,19,u,RED if p.state==Pursuit.CAUGHT else CYAN,1)
+		mobile_text(Vector2(message.get_center().x,message.position.y+55*u),"%.1f s  •  %d km/h"%[game.elapsed,roundi(game.capture_speed)],14,u,ICE,1)
+		mobile_text(Vector2(message.get_center().x,message.position.y+82*u),"TAP RESTART",14,u,GOLD,1)
+
+
 # Truthful spatial indicators; no claim that a dispatched or distant unit
 # is actually visible. Approach count is physical relative closing speed.
 static func mobile_metrics(g:Run) -> Dictionary:
@@ -238,8 +371,14 @@ static func mobile_metrics(g:Run) -> Dictionary:
 	var nearby:=0
 	var ahead:=0
 	var closing:=0
-	if g.squad!=null:
-		for i in mini(g.squad.cars.size(),Run.Squad.MOBILE):
+	if g.squad==null:
+		var delta:=g.police.position-g.player.position
+		nearest=delta.length()
+		if nearest<=200.0:nearby=1
+		if nearest<=230.0 and delta.dot(g.player.forward())>12.0:ahead=1
+		if nearest>1.0 and nearest<=500.0 and (g.player.velocity-g.police.velocity).dot(delta/nearest)>5.0:closing=1
+	else:
+		for i in fleet_mobile_count(g):
 			if not g.squad.active[i]: continue
 			var unit:=g.squad.cars[i]
 			var delta:=unit.position-g.player.position
@@ -254,7 +393,7 @@ func squad_panel(x: float,y: float) -> void:
 	var squad := game.squad
 	if game.metro:
 		panel(x,y,319,150 if game.damage_capture else (136 if not game.mission else 104),RED)
-		label(x+17,y+30,("20 MOBILE POLICE" if game.plain_asphalt else "20 MOBILE   /   2 BLOCK"),21,ICE)
+		label(x+17,y+30,("%d MOBILE POLICE" % fleet_mobile_count(game) if game.plain_asphalt else "20 MOBILE   /   2 BLOCK"),21,ICE)
 		label(x+17,y+62,"%d TRACKING YOU" % squad.seen_count,19,GOLD)
 		if game.damage_capture:
 			var stats:=mobile_metrics(game)
@@ -265,7 +404,7 @@ func squad_panel(x: float,y: float) -> void:
 			label(x+17,y+88,"Pursuit lasts to delivery",17,MUTED)
 		else:
 			var ahead := 0
-			for i in Run.Squad.MOBILE:
+			for i in fleet_mobile_count(game):
 				var delta := squad.cars[i].position-game.player.position
 				if squad.active[i] and delta.length()<230.0 and delta.dot(game.player.forward())>12.0: ahead+=1
 			label(x+17,y+88,"%d AHEAD  /  %d INTERCEPT" % [ahead,squad.intercepting.count(true)],17,CYAN)
@@ -418,7 +557,7 @@ static func feature_tint(feature:int)->Color:
 
 
 static func is_oncoming(g:Run,index:int)->bool:
-	if not g.damage_capture or not g.metro or index>=Run.Squad.MOBILE:return false
+	if not g.damage_capture or not g.metro or index>=fleet_mobile_count(g):return false
 	var unit:=g.squad.cars[index]
 	var forward:=g.player.velocity.normalized() if g.player.velocity.length()>7.0 else g.player.forward()
 	var delta:=unit.position-g.player.position
@@ -472,13 +611,13 @@ func metro_map(center: Vector2, full: bool) -> void:
 			var offset:Vector2=cars[i].position-origin
 			var at: Vector2 = center+offset*scale_px
 			var opposing:=is_oncoming(game,i) if game.metro else false
-			var color:=GOLD if i>=20 else (Color("ff894d") if opposing else (CYAN if game.metro and game.squad.intercepting[i] else RED))
+			var color:=GOLD if game.metro and i>=fleet_mobile_count(game) else (Color("ff894d") if opposing else (CYAN if game.metro and game.squad.intercepting[i] else RED))
 			if frame.grow(-8).has_point(at):
 				if opposing:
 					var nose:Vector2=cars[i].forward()
 					draw_colored_polygon(PackedVector2Array([at+nose*7.0,at-nose*4.0+nose.orthogonal()*4.0,at-nose*4.0-nose.orthogonal()*4.0]),color)
 				else: draw_circle(at,5,color)
-			elif game.metro and not game.mission and not full and i<20 and offset.length()<430.0:
+			elif game.metro and not game.mission and not full and i<fleet_mobile_count(game) and offset.length()<430.0:
 				approaching.append({"at":at,"distance":offset.length_squared(),"color":color})
 		# A limited number of directional edge ticks reveals real nearby
 		# cars just beyond the minimap, not fake radar/spawn events.
@@ -540,7 +679,7 @@ func metro_city_atlas(center:Vector2)->void:
 		map_diamond(goal,7.0,tint)
 	if game.stage==Run.HUNT and game.hard_mode:
 		for i in game.squad.cars.size():
-			if game.squad.active[i]: draw_circle(atlas_position(game.squad.cars[i].position,center,radius),3.0,GOLD if game.metro and i>=20 else (CYAN if game.squad.intercepting[i] else RED))
+			if game.squad.active[i]: draw_circle(atlas_position(game.squad.cars[i].position,center,radius),3.0,GOLD if game.metro and i>=fleet_mobile_count(game) else (CYAN if game.squad.intercepting[i] else RED))
 	draw_circle(here,7.0,ICE)
 	draw_rect(rect,Color("7893ac"),false,1.6)
 	label(center.x-radius,center.y-radius-15,("OPEN ROAD NETWORK · Z LOCAL DETAIL" if game.road_only else "WHOLE CITY · MAJOR ROAD DIAGRAM · Z LOCAL DETAIL"),17,MUTED)

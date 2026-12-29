@@ -43,9 +43,11 @@ func _initialize()->void:
 
 func trial(variant:int,enabled:bool)->Dictionary:
 	var g:=Run.new(true,false,true,true,true,true,true,true)
+	# Isolate the historical 20-car opposing-wave change; default enlarged
+	# fleet has its own matched regression in plain_large_fleet.gd.
+	g.squad.expanded_plain_fleet=false
 	g.squad.plain_front_waves=enabled
-	# Restore prior plain formation for matched old-mode replay before input.
-	if not enabled:g.squad.start_chase(g.player.position,g.player.forward(),true,true)
+	g.squad.start_chase(g.player.position,g.player.forward(),true,true)
 	var pre_fixed:=g.squad.wave_active.count(true)
 	var observed:={}
 	var radio_old:=-INF

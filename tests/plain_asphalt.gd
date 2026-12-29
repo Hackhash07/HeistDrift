@@ -23,7 +23,9 @@ func run()->void:
 	check(scene.plain_asphalt and g.plain_asphalt and Block.unbounded and not g.mission,"actual default is uninterrupted asphalt")
 	check(scene.city.open_road_scene==null and scene.city.outside==null and scene.city.environment_pack==null and scene.city.surface is MeshInstance3D,"no shoulder, city, perimeter or scenery nodes")
 	check(scene.rain.material==null and not scene.rain.visible and scene.spray==null and g.traffic==null and scene.commuters.is_empty(),"no weather, civilian simulation or background city")
-	check(g.squad.count_active()==20 and scene.backup.size()==19 and not g.squad.active[20] and not g.squad.active[21],"20 mobile cruisers, no roadblocks or invisible parked cars")
+	var no_parked:=true
+	for unit in g.squad.cars:no_parked=no_parked and not unit.parked
+	check(g.squad.count_active()==Squad.PLAIN_MOBILE and g.squad.mobile_count==Squad.PLAIN_MOBILE and g.squad.cars.size()==Squad.PLAIN_MOBILE and scene.backup.size()==Squad.PLAIN_MOBILE-1 and no_parked,"36 actual mobile cruisers, matching models, no parked or roadblock slots")
 	check(scene.city.road.shader.resource_path.ends_with("plain_asphalt.gdshader") and scene.city.road.get_shader_parameter("asphalt_color") is Texture2D and scene.city.road.get_shader_parameter("asphalt_pbr") is Texture2D and not scene.city.road.shader.code.contains("stripe("),"downloaded actual dry asphalt color and packed normal/roughness/height, no painted lane code")
 	check(not g.player.wet_road and g.player.surface_grip==1.0 and scene.sound.mix_levels(g)[7]==0.0,"dry grip and no rain audio")
 	var clear:=true
@@ -57,7 +59,7 @@ func run()->void:
 			g.step(1.0 if g.player.velocity.length()<27.0 else 0.0,steer,false,DT)
 			scene.sync_world()
 			times.append((Time.get_ticks_usec()-start)/1000.0)
-			for i in Squad.MOBILE:
+			for i in g.squad.mobile_count:
 				var c:=g.squad.cars[i]
 				var d:=c.position-g.player.position
 				if d.dot(g.player.forward())>8.0 and d.length()<150.0 and absf(d.cross(g.player.forward()))<22.0 and c.forward().dot(g.player.forward())< -0.60 and c.velocity.length()>4.0:seen[i]=true
@@ -70,7 +72,7 @@ func run()->void:
 			safe=safe and e.from.distance_to(e.player_position)>=550.0 and e.to.distance_to(e.player_position)>=550.0
 		times.sort()
 		print("Plain chase scenario ",scenario," elapsed ",g.elapsed," distance ",g.player.position.distance_to(Vector2(12,36))," opposing units ",seen.size()," dispatches ",g.squad.forward_dispatches.size()," hits ",g.squad.damaging_hits," damage ",g.squad.police_damage," CPU p95 ",times[int(times.size()*0.95)],"ms")
-		check(g.elapsed>=7.0 and seen.size()>=2 and g.squad.count_active()==20,"opposing units actually approach arbitrary course, player has time to evade")
+		check(g.elapsed>=7.0 and seen.size()>=2 and g.squad.count_active()==Squad.PLAIN_MOBILE,"opposing units actually approach arbitrary course, player has time to evade")
 		check(safe and g.squad.forward_dispatches.size()>0 and genuine,"distant-only dispatch, real physical damage")
 		check(not g.finished() or g.squad.police_damage>=1.0,"capture still only full police damage")
 	# Skilled input fixture: reselect a direction only using nearby actual
@@ -86,7 +88,7 @@ func run()->void:
 				var heading:=g.player.heading+float(offset)
 				var motion:=Vector2.from_angle(heading)*26.0
 				var min_dist:=100.0
-				for i in Squad.MOBILE:
+				for i in g.squad.mobile_count:
 					var unit:=g.squad.cars[i]
 					var d:=unit.position-g.player.position
 					if d.length()>135.0:continue
@@ -111,6 +113,6 @@ func run()->void:
 	print("Plain slow-driver capture ",g.elapsed,"s ",g.squad.police_damage," damage, ",g.squad.damaging_hits," hits")
 	check(g.finished() and g.pursuit.state==Pursuit.CAUGHT and g.squad.police_damage==1.0 and g.elapsed>3.0,"actual slow-driver capture after full damage")
 	scene.reset()
-	check(scene.game.plain_asphalt and scene.game.squad.police_damage==0.0 and scene.game.squad.count_active()==20,"restart stays open asphalt")
+	check(scene.game.plain_asphalt and scene.game.squad.police_damage==0.0 and scene.game.squad.count_active()==Squad.PLAIN_MOBILE,"restart stays open asphalt")
 	print(checks," plain asphalt checks, ",failures," failures")
 	quit(1 if failures else 0)

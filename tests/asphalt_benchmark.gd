@@ -36,7 +36,7 @@ func run()->void:
 				var heading:=g.player.heading+float(offset)
 				var motion:=Vector2.from_angle(heading)*26.0
 				var nearest:=100.0
-				for i in Squad.MOBILE:
+				for i in g.squad.mobile_count:
 					var unit:=g.squad.cars[i]
 					var d:=unit.position-g.player.position
 					if d.length()>135.0:continue

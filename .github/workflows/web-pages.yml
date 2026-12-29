@@ -60,7 +60,7 @@ jobs:
           "$GODOT" --headless --path "$PROJECT" --editor --import 2>&1 | tee "$RUNNER_TEMP/import.log"
           if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/import.log"; then exit 1; fi
           # Game-specific gate in the very same isolated web-export source.
-          for suite in manual_steering; do
+          for suite in manual_steering plain_asphalt plain_front_waves plain_large_fleet chase_touch; do
             "$GODOT" --headless --path "$PROJECT" --script "res://tests/$suite.gd" 2>&1 | tee "$RUNNER_TEMP/$suite.log"
             if grep -E 'SCRIPT ERROR:|^ERROR:|^FAIL ' "$RUNNER_TEMP/$suite.log"; then exit 1; fi
           done
@@ -86,7 +86,9 @@ jobs:
           # Use a bounded CSS-pixel framebuffer rather than multiplying by Retina DPR.
           # The native chase's logical viewport keeps the same aspect.
           sizing = '<script>(()=>{const c=document.getElementById("canvas");function fit(){const w=innerWidth,h=innerHeight,s=Math.min(1,1280/w,900/h);c.style.width=w+"px";c.style.height=h+"px";const a=Math.max(1,Math.round(w*s)),b=Math.max(1,Math.round(h*s));if(c.width!==a)c.width=a;if(c.height!==b)c.height=b;}addEventListener("resize",fit);fit();})();</script>'
-          index.write_text(text.replace('<script src="index.js"></script>', sizing+'<script src="index.js"></script>').replace('</body>', link+'\n</body>'))
+          # Keep attribution reachable without covering the mobile brake pedal.
+          credit_style = '<style>@media(max-width:950px){#asset-credits{right:auto!important;bottom:auto!important;left:50%;top:calc(31px + 16.7vh);transform:translateX(-50%);font-size:10px!important}}@media(max-width:950px) and (orientation:portrait){#asset-credits{top:calc(13px + 56.2vw)}}</style>'
+          index.write_text(text.replace('<script src="index.js"></script>', sizing+'<script src="index.js"></script>').replace('</body>', credit_style+link+'\n</body>'))
           (site/'index.html').write_text('<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Heist Drift</title><script>location.replace("'+build.name+'/"+location.search+location.hash)</script><a href="'+build.name+'/">Play Heist Drift</a>')
           PY
           ls -lh "$SITE"

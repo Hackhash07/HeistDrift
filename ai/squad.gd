@@ -21,6 +21,7 @@ const CORE:=36
 const PLAIN_MOBILE:=CORE+Formation.COUNT
 var formation:=Formation.new()
 var crashes:=preload("res://ai/pursuit_crashes.gd").new()
+var crashes_enabled:=true
 var contain:=true
 var mobile_count:=MOBILE
 var expanded_plain_fleet:=true
@@ -1045,7 +1046,7 @@ func step_wreck(index:int,player:Car,dt:float)->void:
 
 func step(player: Car, dt: float) -> void:
 	elapsed += dt
-	if plain_asphalt and damage_capture:crashes.observe_dodge(player,cars,active,elapsed)
+	if crashes_enabled and plain_asphalt and damage_capture:crashes.observe_dodge(player,cars,active,elapsed)
 	if damage_capture: damage_budget=minf(DAMAGE_BURST,damage_budget+DAMAGE_REFILL*dt)
 	# Actual visual reports only; never pass the player's current hidden pose.
 	if pending_at > -INF and elapsed-pending_at >= RADIO_DELAY:
@@ -1264,5 +1265,5 @@ func resolve_open_pairs(crash_player_position:Vector2=Vector2(INF,INF))->void:
 		if cars[i].position.distance_squared_to(cars[j].position)>=OVERLAP_REACH_SQ:continue
 		var point:Vector2=(cars[i].position+cars[j].position)*0.5
 		var closing:=cars[i].separate(cars[j])
-		if plain_asphalt and damage_capture and crashes.credited(i,j,closing,point,crash_player_position,elapsed):
+		if crashes_enabled and plain_asphalt and damage_capture and crashes.credited(i,j,closing,point,crash_player_position,elapsed):
 			crashes.wreck(i,j,point,elapsed,cars)

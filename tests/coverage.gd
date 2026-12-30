@@ -22,6 +22,9 @@ func _initialize()->void:
 func trial(profile:int)->void:
 	var g:=Run.new(true,false,true,true,true,true,true,true)
 	var s:=g.squad
+	# Measure the uninterrupted traffic pipeline. Earned wrecks intentionally
+	# remove oncoming cars and are covered by pursuit_crashes.gd.
+	s.crashes_enabled=false
 	var c:=g.player
 	var last:Array[Vector2]=[]
 	var lower:=100

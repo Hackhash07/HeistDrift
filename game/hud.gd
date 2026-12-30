@@ -295,16 +295,24 @@ func _draw() -> void:
 func draw_crash_notice()->void:
 	if not game.plain_asphalt or game.squad==null or game.finished():return
 	var age:float=game.squad.elapsed-game.squad.crashes.last_time
-	if age<0.0 or age>1.8:return
-	var fade:=1.0-smoothstep(1.25,1.8,age)
+	if age<0.0 or age>2.0:return
+	var fade:=1.0-smoothstep(1.3,2.0,age)
+	var direction:=""
+	if follow_camera!=null:
+		var p:Vector2=game.squad.crashes.last_position
+		var world:=Vector3(p.x,RoadProfile.height(p)+1.2,p.y)
+		if follow_camera.is_position_behind(world):direction="  ·  BEHIND"
+		else:
+			var projected:=follow_camera.unproject_position(world)
+			var viewport:=get_viewport().get_visible_rect().size
+			if projected.x<0 or projected.x>viewport.x or projected.y<0 or projected.y>viewport.y:
+				direction="  ·  LEFT" if projected.x<viewport.x*0.5 else "  ·  RIGHT"
+	var caption:="POLICE WRECKED"+direction
 	if mobile_mode:
 		var u:=clampf(size.x/390.0,0.78,1.4) if size.y>size.x else clampf(size.y/390.0,0.72,1.3)
-		var rect:=Rect2(size.x*0.25,size.y*0.28,size.x*0.50,32*u)
-		mobile_card(rect,Color(GOLD,fade))
-		mobile_text(Vector2(rect.get_center().x,rect.position.y+22*u),"DODGE CRASH  ·  2 WRECKED",12,u,Color(GOLD,fade),1)
+		mobile_text(Vector2(size.x*0.5,size.y*0.28+18*u),caption,12,u,Color(GOLD,fade),1)
 	else:
-		panel(720,160,480,48,Color(GOLD,fade))
-		label(720,193,"DODGE CRASH  ·  2 POLICE WRECKED",22,Color(GOLD,fade),HORIZONTAL_ALIGNMENT_CENTER,480)
+		label(720,193,caption,22,Color(GOLD,fade),HORIZONTAL_ALIGNMENT_CENTER,480)
 
 
 static func capture_damage_caption(hits:int)->String:

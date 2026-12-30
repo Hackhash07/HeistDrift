@@ -1018,7 +1018,10 @@ func collide_player(index: int, player: Car) -> void:
 # render range. Reuse their identities only at a distant staging point.
 func step_wreck(index:int,player:Car,dt:float)->void:
 	var unit:=cars[index]
-	unit.velocity=unit.velocity.move_toward(Vector2.ZERO,7.0*dt)
+	var angular:float=crashes.spin.get(index,0.0)
+	unit.heading+=angular*dt
+	crashes.spin[index]=move_toward(angular,0.0,2.2*dt)
+	unit.velocity=unit.velocity.move_toward(Vector2.ZERO,5.5*dt)
 	unit.braking=true
 	unit.advance(dt)
 	if player.position.distance_squared_to(unit.position)<OVERLAP_REACH_SQ:
@@ -1043,6 +1046,7 @@ func step_wreck(index:int,player:Car,dt:float)->void:
 	drivers[index].plan(unit.position,team.last_seen)
 	dispatch_unit_at[index]=elapsed
 	crashes.wrecks.erase(index)
+	crashes.spin.erase(index)
 
 func step(player: Car, dt: float) -> void:
 	elapsed += dt
@@ -1264,6 +1268,8 @@ func resolve_open_pairs(crash_player_position:Vector2=Vector2(INF,INF))->void:
 		var j:=pair&255
 		if cars[i].position.distance_squared_to(cars[j].position)>=OVERLAP_REACH_SQ:continue
 		var point:Vector2=(cars[i].position+cars[j].position)*0.5
+		var velocity_i:=cars[i].velocity
+		var velocity_j:=cars[j].velocity
 		var closing:=cars[i].separate(cars[j])
 		if crashes_enabled and plain_asphalt and damage_capture and crashes.credited(i,j,closing,point,crash_player_position,elapsed):
-			crashes.wreck(i,j,point,elapsed,cars)
+			crashes.wreck(i,j,point,elapsed,cars,velocity_i,velocity_j)

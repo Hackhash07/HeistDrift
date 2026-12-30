@@ -899,6 +899,61 @@ func nearest_gap(player: Vector2) -> float:
 static func pressure_rate(speed: float) -> float:
 	return lerpf(1.0,MIN_CONTACT_RATE,smoothstep(7.0,18.0,speed))
 
+# Spatial broad phase for the local following check. Cells are wider than
+# the exact 8 m test radius. Update each moved unit before the next unit
+# drives so sequential simulation order and contact rules remain unchanged.
+const FOLLOW_CELL:=16.0
+var use_follow_index:=true
+var follow_cells:Dictionary={}
+var follow_keys:Array[Vector2i]=[]
+
+static func follow_key(point:Vector2)->Vector2i:
+	return Vector2i(floori(point.x/FOLLOW_CELL),floori(point.y/FOLLOW_CELL))
+
+func build_follow_index()->void:
+	follow_cells.clear()
+	follow_keys.resize(cars.size())
+	for i in cars.size():
+		if not active[i]:continue
+		var key:=follow_key(cars[i].position)
+		follow_keys[i]=key
+		if not follow_cells.has(key):follow_cells[key]=[]
+		follow_cells[key].append(i)
+
+func update_follow_index(i:int)->void:
+	if i<0 or not active[i]:return
+	var old:=follow_keys[i]
+	var key:=follow_key(cars[i].position)
+	if old==key:return
+	if follow_cells.has(old):
+		follow_cells[old].erase(i)
+		if follow_cells[old].is_empty():follow_cells.erase(old)
+	if not follow_cells.has(key):follow_cells[key]=[]
+	follow_cells[key].append(i)
+	follow_keys[i]=key
+
+func indexed_friendly_limit(index:int)->float:
+	if index==0:return INF
+	var own:=cars[index]
+	var key:=follow_key(own.position)
+	var nose:=own.forward()
+	var limit:=INF
+	for x in range(key.x-1,key.x+2):
+		for y in range(key.y-1,key.y+2):
+			var cell:Variant=follow_cells.get(Vector2i(x,y))
+			if cell==null:continue
+			for j in cell:
+				if j==index or not active[j]:continue
+				var other:=cars[j]
+				var diff:=other.position-own.position
+				if diff.length_squared()>64.0:continue
+				var ahead:=nose.dot(diff)
+				var lateral:=absf(nose.cross(diff))
+				if ahead>0.0 and ahead<7.5 and lateral<2.1 and nose.dot(other.forward())>0.75:
+					var ceiling:=maxf(2.5,other.velocity.dot(nose)+maxf(0.0,ahead-5.3)*1.3)
+					limit=minf(limit,ceiling)
+	return limit
+
 # Units share friendly positions only for local vehicle spacing, not any
 # hidden target. A trailing backup eases off if another cruiser is directly
 # ahead and aligned; independent perception and road graph stay unchanged.
@@ -971,11 +1026,17 @@ func step(player: Car, dt: float) -> void:
 	crossing.resolve(player,elapsed,damaging_hits)
 	var contact := 0.0
 	var any_sweep := false
+	var indexed:=use_follow_index and mobile_count>CORE
+	if indexed:build_follow_index()
 	for i in cars.size():
+		# The preceding unit may have crossed a cell boundary, including
+		# through a formation move or a player collision.
+		if indexed and i>0:update_follow_index(i-1)
 		# Stagger extra entries from fixed map locations. They begin with
 		# only the pickup report, not the runner's live coordinates.
 		if not metro and not active[i] and elapsed >= DISPATCH_TIMES[i]:
 			active[i] = true
+			if indexed:build_follow_index()
 		if not active[i]: continue
 		var eye := eyes[i]
 		var unit := cars[i]
@@ -1098,7 +1159,7 @@ func step(player: Car, dt: float) -> void:
 			if i==crossing.unit:
 				report=crossing.target
 				intercept_targets[i]=report
-		drivers[i].team_speed_limit = friendly_limit(i)
+		drivers[i].team_speed_limit = indexed_friendly_limit(i) if indexed else friendly_limit(i)
 		yielding[i] = drivers[i].team_speed_limit < drivers[i].cruise
 		drivers[i].drive(unit,report,dt)
 		any_sweep = any_sweep or eye.sweeping

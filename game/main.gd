@@ -40,6 +40,10 @@ var lens_effect:ColorRect
 var lens_requested:=OS.get_cmdline_user_args().has("--cinematic") and not OS.has_feature("web")
 
 var web_resize_left:=0.0
+var world_sync_pending:=false
+var patrol_batch:MultiMeshInstance3D
+var batch_count:=0
+var batch_poses:Array[Transform3D]=[]
 const PLAIN_RENDER_RANGE:=340.0 # rival only
 const PatrolLOD=preload("res://art/patrol_lod.gd")
 const POLICE_RENDER_RANGE:=PatrolLOD.CULL_RANGE
@@ -136,6 +140,7 @@ func _ready() -> void:
 	touch.mode_changed.connect(apply_touch_layout)
 	get_viewport().size_changed.connect(refresh_touch_layout)
 	refresh_touch_layout()
+	if OS.has_feature("web") and plain_asphalt:setup_patrol_batch()
 	reset()
 
 
@@ -156,6 +161,7 @@ func reset(mission := false, damage_rule := true) -> void:
 	ensure_police_pool()
 	initialize_supports=true
 	sync_world()
+	world_sync_pending=false
 	path_view.visible = hud.debug_on and game.stage == Run.HUNT
 	update_camera(1.0)
 
@@ -267,15 +273,60 @@ func _physics_process(dt: float) -> void:
 		throttle=clampf(throttle+touch_throttle,-1.0,1.0)
 		steer=clampf(steer+float(state.turn),-1.0,1.0)
 		touch.set_round_finished(game.finished(),Hud.mobile_result_rect(get_viewport().get_visible_rect().size) if game.finished() else Rect2())
-	step_simulation(throttle,steer,handbrake,dt)
+	step_simulation(throttle,steer,handbrake,dt,OS.has_feature("web"))
 
 
-func step_simulation(throttle:float,steer:float,handbrake:bool,dt:float)->void:
+func step_simulation(throttle:float,steer:float,handbrake:bool,dt:float,defer_visuals:bool=false)->void:
 	if game.metro: game.squad.occluded_dispatch_allowed = not road_only and not hud.overview
 	game.step(throttle, steer, handbrake, dt)
-	sync_world()
+	# Physics may run several times before a browser can draw a frame.
+	# Synchronize the scene once with the latest state when rendering.
+	if defer_visuals:world_sync_pending=true
+	else:sync_world()
 	if dry_fx!=null: dry_fx.tick(game.player,dt,game.started and not game.finished())
 
+
+# Draw the existing distant cruiser mesh with the same material and world
+# transforms in one instanced draw. Close models and all simulation stay
+# independent. Individual nodes retain their poses for LOD transitions.
+func setup_patrol_batch()->void:
+	if patrol_batch!=null or police.distant==null:return
+	patrol_batch=MultiMeshInstance3D.new()
+	patrol_batch.name="DistantPatrolBatch"
+	var instances:=MultiMesh.new()
+	instances.transform_format=MultiMesh.TRANSFORM_3D
+	instances.mesh=police.distant.mesh
+	instances.instance_count=Run.Squad.PLAIN_MOBILE
+	instances.visible_instance_count=0
+	patrol_batch.multimesh=instances
+	patrol_batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Instances are world-space and may be anywhere on the open road.
+	patrol_batch.custom_aabb=AABB(Vector3(-1000000,-1000,-1000000),Vector3(2000000,2000,2000000))
+	add_child(patrol_batch)
+
+func sync_patrol_batch()->void:
+	if patrol_batch==null:return
+	var instances:=patrol_batch.multimesh
+	var count:=0
+	batch_poses.clear()
+	# Nodes keep their visible flags for the existing LOD hysteresis.
+	if police.distant!=null:
+		if police.distant.layers!=0:police.distant.layers=0
+		if police.visible and police.distant.visible:
+			var pose:=police.distant.global_transform
+			batch_poses.append(pose)
+			instances.set_instance_transform(count,pose)
+			count+=1
+	for node in backup:
+		if node.distant==null:continue
+		if node.distant.layers!=0:node.distant.layers=0
+		if node.visible and node.distant.visible and count<instances.instance_count:
+			var pose:Transform3D=node.distant.global_transform
+			batch_poses.append(pose)
+			instances.set_instance_transform(count,pose)
+			count+=1
+	instances.visible_instance_count=count
+	batch_count=count
 
 # Only rendering state is changed; no driving/dispatch changes.
 func sync_plain_patrol(node:Node3D,car,pulse:float,cutoff:float)->void:
@@ -343,6 +394,7 @@ func sync_world() -> void:
 			node.sync_ground_pose(game.squad.cars[i+1])
 		if i<3 and not game.metro and not road_only: city.road.set_shader_parameter("patrol_%d" % (i+1),pose)
 	initialize_supports=false
+	if patrol_batch!=null:sync_patrol_batch()
 	if not road_only:
 		for car in [game.player, game.police]:
 			var param := "runner" if car == game.player else "patrol"
@@ -375,6 +427,9 @@ func sync_world() -> void:
 
 
 func _process(dt: float) -> void:
+	if world_sync_pending:
+		world_sync_pending=false
+		sync_world()
 	if OS.has_feature("web"):
 		web_resize_left-=dt
 		if web_resize_left<=0.0:

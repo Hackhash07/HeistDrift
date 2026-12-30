@@ -97,6 +97,7 @@ func _draw() -> void:
 		return
 	if mobile_mode:
 		draw_mobile()
+		draw_crash_notice()
 		return
 	if game.rival!=null and not overview and not game.finished():draw_rival_marker(false)
 	var p := game.pursuit
@@ -287,6 +288,23 @@ func _draw() -> void:
 			label(638,622,"BLUE FERRARI CAUGHT · DAMAGE %.1f%%"%(game.squad.police_damage*100.0),19,RIVAL_TINT,HORIZONTAL_ALIGNMENT_CENTER,644)
 		else:
 			label(638,622,"DRIFT %d pts   /   BEST %d   /   R Restart" % [roundi(game.drift_points),roundi(game.best_chain)],19,MUTED,HORIZONTAL_ALIGNMENT_CENTER,644)
+
+	draw_crash_notice()
+
+
+func draw_crash_notice()->void:
+	if not game.plain_asphalt or game.squad==null or game.finished():return
+	var age:float=game.squad.elapsed-game.squad.crashes.last_time
+	if age<0.0 or age>1.8:return
+	var fade:=1.0-smoothstep(1.25,1.8,age)
+	if mobile_mode:
+		var u:=clampf(size.x/390.0,0.78,1.4) if size.y>size.x else clampf(size.y/390.0,0.72,1.3)
+		var rect:=Rect2(size.x*0.25,size.y*0.28,size.x*0.50,32*u)
+		mobile_card(rect,Color(GOLD,fade))
+		mobile_text(Vector2(rect.get_center().x,rect.position.y+22*u),"DODGE CRASH  ·  2 WRECKED",12,u,Color(GOLD,fade),1)
+	else:
+		panel(720,160,480,48,Color(GOLD,fade))
+		label(720,193,"DODGE CRASH  ·  2 POLICE WRECKED",22,Color(GOLD,fade),HORIZONTAL_ALIGNMENT_CENTER,480)
 
 
 static func capture_damage_caption(hits:int)->String:

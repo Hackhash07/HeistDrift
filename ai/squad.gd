@@ -20,6 +20,7 @@ const Formation=preload("res://ai/containment.gd")
 const CORE:=36
 const PLAIN_MOBILE:=CORE+Formation.COUNT
 var formation:=Formation.new()
+var crashes:=preload("res://ai/pursuit_crashes.gd").new()
 var contain:=true
 var mobile_count:=MOBILE
 var expanded_plain_fleet:=true
@@ -271,6 +272,7 @@ func start(report: Vector2) -> void:
 # Positions below are relative to the opening street.
 func start_chase(report: Vector2, direction: Vector2, sport_dynamics := false, damage_rule := true) -> void:
 	endless = true
+	crashes=preload("res://ai/pursuit_crashes.gd").new()
 	damage_capture = damage_rule
 	prepare_plain_pool()
 	wave_active.fill(false)
@@ -485,6 +487,7 @@ func dispatch_forward(player: Car) -> void:
 	var index:=-1
 	var farthest:=0.0
 	for i in range(1,mini(CORE,mobile_count)):
+		if crashes.wrecks.has(i):continue
 		if not active[i] or elapsed-dispatch_unit_at[i]<26.0:continue
 		var unit:=cars[i]
 		if unit.position.distance_to(player.position)<DISPATCH_HIDDEN_RANGE:continue
@@ -602,7 +605,7 @@ func pressure_step(player: Car,dt: float) -> void:
 	pressure_approach_count=0
 	pressure_visible_count=0
 	for i in mobile_count:
-		if not active[i]:continue
+		if not active[i] or crashes.wrecks.has(i):continue
 		var delta:=cars[i].position-player.position
 		if delta.length()<PRESSURE_NEAR:
 			pressure_near_count+=1
@@ -623,6 +626,7 @@ func pressure_step(player: Car,dt: float) -> void:
 	var index:=-1
 	var farthest:=0.0
 	for i in range(1,mini(CORE,mobile_count)):
+		if crashes.wrecks.has(i):continue
 		if opposing_waves and i in wave_roles():continue
 		if not active[i] or elapsed-dispatch_unit_at[i]<18.0:continue
 		var delta:=cars[i].position-player.position
@@ -799,7 +803,7 @@ func wave_step(player: Car) -> void:
 	wave_coverage=0
 	wave_visible=0
 	for i in mini(mobile_count,CORE):
-		if not active[i]:continue
+		if not active[i] or crashes.wrecks.has(i):continue
 		var unit:=cars[i]
 		var delta:=unit.position-player.position
 		var ahead:=delta.dot(direction)
@@ -817,6 +821,7 @@ func wave_step(player: Car) -> void:
 	var index:=-1
 	var farthest:=0.0
 	for i in wave_roles():
+		if crashes.wrecks.has(i):continue
 		if not active[i] or elapsed-dispatch_unit_at[i]<15.0:continue
 		var unit:=cars[i]
 		var diff:=unit.position-player.position
@@ -1008,8 +1013,39 @@ func collide_player(index: int, player: Car) -> void:
 	else:
 		player.damage=maxf(player.damage,police_damage)
 
+# Wrecks stay physical and visible until the player is safely beyond the
+# render range. Reuse their identities only at a distant staging point.
+func step_wreck(index:int,player:Car,dt:float)->void:
+	var unit:=cars[index]
+	unit.velocity=unit.velocity.move_toward(Vector2.ZERO,7.0*dt)
+	unit.braking=true
+	unit.advance(dt)
+	if player.position.distance_squared_to(unit.position)<OVERLAP_REACH_SQ:
+		collide_player(index,player)
+	if elapsed-float(crashes.wrecks[index])<crashes.WRECK_MIN_TIME or unit.position.distance_to(player.position)<DISPATCH_HIDDEN_RANGE+20.0:return
+	var direction:=player.forward()
+	unit.position=player.position-direction*(620.0+float(index%7)*14.0)+direction.orthogonal()*float(index%5-2)*18.0
+	unit.heading=direction.angle()
+	unit.velocity=direction*12.0
+	unit.last_velocity=unit.velocity
+	unit.damage=0.0;unit.impact=0.0;unit.panel_wear=Vector4.ZERO;unit.braking=false
+	var eye:=eyes[index]
+	eye.state=Pursuit.LOST
+	eye.last_seen=team.last_seen
+	eye.observed_velocity=Vector2.ZERO
+	eye.observed_direction=Vector2.ZERO
+	eye.contact_time=0.0;eye.unseen_time=0.0;eye.sweeping=false
+	wave_active[index]=false;wave_join_active[index]=false
+	ambient_patrol[index]=false
+	sweeps[index]=0
+	drivers[index].integral=0.0;drivers[index].previous_speed=12.0
+	drivers[index].plan(unit.position,team.last_seen)
+	dispatch_unit_at[index]=elapsed
+	crashes.wrecks.erase(index)
+
 func step(player: Car, dt: float) -> void:
 	elapsed += dt
+	if plain_asphalt and damage_capture:crashes.observe_dodge(player,cars,active,elapsed)
 	if damage_capture: damage_budget=minf(DAMAGE_BURST,damage_budget+DAMAGE_REFILL*dt)
 	# Actual visual reports only; never pass the player's current hidden pose.
 	if pending_at > -INF and elapsed-pending_at >= RADIO_DELAY:
@@ -1038,6 +1074,9 @@ func step(player: Car, dt: float) -> void:
 			active[i] = true
 			if indexed:build_follow_index()
 		if not active[i]: continue
+		if crashes.wrecks.has(i):
+			step_wreck(i,player,dt)
+			continue
 		var eye := eyes[i]
 		var unit := cars[i]
 		var contact_rate:=pressure_rate(player.velocity.length())
@@ -1165,7 +1204,7 @@ func step(player: Car, dt: float) -> void:
 		any_sweep = any_sweep or eye.sweeping
 		if not metro or player.position.distance_squared_to(unit.position)<OVERLAP_REACH_SQ: collide_player(i,player)
 	if mobile_count>CORE:
-		resolve_open_pairs()
+		resolve_open_pairs(player.position)
 	else:
 		for i in cars.size():
 			if not active[i]:continue
@@ -1205,7 +1244,7 @@ func disengage(player: Car,dt: float) -> void:
 
 # Sort-and-sweep broad phase for a large fleet spread over a kilometre.
 # Resolve in identity order to keep deterministic pile-up behavior.
-func resolve_open_pairs()->void:
+func resolve_open_pairs(crash_player_position:Vector2=Vector2(INF,INF))->void:
 	var sorted:Array[int]=[]
 	for i in cars.size():
 		if active[i]:sorted.append(i)
@@ -1222,4 +1261,8 @@ func resolve_open_pairs()->void:
 	for pair in pairs:
 		var i:=pair>>8
 		var j:=pair&255
-		if cars[i].position.distance_squared_to(cars[j].position)<OVERLAP_REACH_SQ:cars[i].separate(cars[j])
+		if cars[i].position.distance_squared_to(cars[j].position)>=OVERLAP_REACH_SQ:continue
+		var point:Vector2=(cars[i].position+cars[j].position)*0.5
+		var closing:=cars[i].separate(cars[j])
+		if plain_asphalt and damage_capture and crashes.credited(i,j,closing,point,crash_player_position,elapsed):
+			crashes.wreck(i,j,point,elapsed,cars)

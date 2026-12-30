@@ -10,6 +10,8 @@ Graphics update: solar-aligned golden daylight, graded photographic sky, realist
 
 Desktop keyboard: W/S or up/down drive/brake; A/D or left/right steer; Space drift; Shift rear camera; Q/E side view; R restart; M mute; Tab radar. Phone: hold LEFT and RIGHT on the lower left to steer. Hold GAS above BRAKE on the lower right to accelerate or brake. Steering and pedals support simultaneous touches. Tap the end-of-round message to restart.
 
+A sharp dodge at speed can make a nearby rear pursuer and an oncoming police car collide. A hard collision within the dodge window wrecks both cars, with a brief fire, smoke and spark effect. The blast causes no damage to the player. Wrecks remain physical until they can be restaged beyond view.
+
 ## Hosting and limitations
 
 Godot 4.8 WebGL 2 Compatibility single-threaded browser build from an isolated source copy, with capped CSS-pixel framebuffer and versioned resources. Native Metal Forward+ project unchanged by renderer/export adaptations. Browser graphics and FPS can differ; first-time load approximately 75 MB. No installation/account required for solo play. No room service is used by this build. The previous arena source is archived in Git history and no longer in main or the browser export. Existing asset notices retained; no new paid services, downloads or installations requested.

@@ -32,6 +32,7 @@ var sound := preload("res://game/sound.gd").new()
 var hud := Hud.new()
 var rain := ColorRect.new()
 var dry_fx:Node3D
+var crash_fx:Node3D
 var touch:Touch
 var portrait_camera_active:=false
 # Optional optical effect only on desktop, off by default in WebGL.
@@ -80,6 +81,8 @@ func _ready() -> void:
 			add_child(dry_fx)
 			dry_fx.configure_from_wheels(player.wheels)
 			dry_fx.terrain_contact=true
+			crash_fx=preload("res://art/patrol_crash_fx.gd").new()
+			add_child(crash_fx)
 	if plain_asphalt and rival_enabled:
 		rival_visual=preload("res://art/coupe.gd").new()
 		add_child(rival_visual)
@@ -149,6 +152,8 @@ func reset(mission := false, damage_rule := true) -> void:
 	marks.reset()
 	hud.reset_performance()
 	if dry_fx!=null: dry_fx.reset()
+	if crash_fx!=null:
+		crash_fx.bursts.clear()
 	if touch!=null:
 		touch.clear_holds()
 		touch.set_round_finished(false)
@@ -279,6 +284,8 @@ func _physics_process(dt: float) -> void:
 func step_simulation(throttle:float,steer:float,handbrake:bool,dt:float,defer_visuals:bool=false)->void:
 	if game.metro: game.squad.occluded_dispatch_allowed = not road_only and not hud.overview
 	game.step(throttle, steer, handbrake, dt)
+	if crash_fx!=null and game.squad!=null:
+		for event in game.squad.crashes.take_events():crash_fx.trigger(event.position)
 	# Physics may run several times before a browser can draw a frame.
 	# Synchronize the scene once with the latest state when rendering.
 	if defer_visuals:world_sync_pending=true

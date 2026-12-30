@@ -381,6 +381,11 @@ func mobile_radar(rect:Rect2,u:float)->void:
 		map_diamond(target_at,5*u,RIVAL_TINT)
 	draw_colored_polygon(PackedVector2Array([center+Vector2(0,-5*u),center+Vector2(-4*u,4*u),center+Vector2(4*u,4*u)]),ICE)
 
+static func mobile_result_rect(view:Vector2)->Rect2:
+	var u:=clampf(view.x/390.0,0.78,1.4) if view.y>view.x else clampf(view.y/390.0,0.72,1.3)
+	return Rect2(view.x*0.10,view.y*(0.37 if view.y>view.x else 0.41),view.x*0.80,100*u)
+
+
 func draw_mobile()->void:
 	var boxes:=mobile_rects(size)
 	var u:float=boxes.unit
@@ -424,7 +429,7 @@ func draw_mobile()->void:
 	elif not threat.is_empty():
 		title="! "+threat
 		status_color=GOLD
-	mobile_text(Vector2(status.get_center().x,status.position.y+19*u),"HOLD GO" if not game.started and portrait else title,12,u,status_color,1)
+	mobile_text(Vector2(status.get_center().x,status.position.y+19*u),"HOLD GAS" if not game.started and portrait else title,12,u,status_color,1)
 	mobile_text(Vector2(status.get_center().x,status.position.y+42*u),"%dm"%roundi(stats.nearest) if is_finite(stats.nearest) else "—",21,u,ICE,1)
 	mobile_text(Vector2(status.get_center().x,status.position.y+62*u),"CLOSEST",11,u,MUTED,1)
 	mobile_text(Vector2(status.get_center().x,status.position.y+84*u),"%d TRACKING"%game.squad.seen_count if game.squad!=null else "PRIMARY",11,u,GOLD,1)
@@ -441,9 +446,9 @@ func draw_mobile()->void:
 	if not portrait and not game.started and not game.finished():
 		var message:=Rect2(size.x*0.25,size.y*(0.34 if portrait else 0.46),size.x*0.50,38*u)
 		mobile_card(message,CYAN)
-		mobile_text(Vector2(message.get_center().x,message.position.y+24*u),"HOLD GO TO START",13,u,ICE,1)
+		mobile_text(Vector2(message.get_center().x,message.position.y+24*u),"HOLD GAS TO START",13,u,ICE,1)
 	if game.finished():
-		var message:=Rect2(size.x*0.10,size.y*(0.37 if portrait else 0.41),size.x*0.80,100*u)
+		var message:=mobile_result_rect(size)
 		mobile_card(message,RED if p.state==Pursuit.CAUGHT else CYAN)
 		mobile_text(Vector2(message.get_center().x,message.position.y+29*u),"TARGET CAUGHT" if game.won_rival() else ("VEHICLE DISABLED" if p.state==Pursuit.CAUGHT and game.damage_capture else title),19,u,RED if p.state==Pursuit.CAUGHT else CYAN,1)
 		mobile_text(Vector2(message.get_center().x,message.position.y+55*u),("%.1f s  •  %.0f%% DAMAGE"%[game.elapsed,game.squad.police_damage*100.0] if game.won_rival() else "%.1f s  •  %d km/h"%[game.elapsed,roundi(game.capture_speed)]),14,u,ICE,1)

@@ -62,7 +62,7 @@ func go()->void:
 		for i in 3:await process_frame
 		scene.refresh_touch_layout()
 		var view:=root.get_visible_rect().size
-		check(view==Vector2(phone) and scene.touch.touch_mode and scene.hud.mobile_mode and layout_safe(scene,view),"portrait HUD and eight >=48px controls no overlap "+str(phone))
+		check(view==Vector2(phone) and scene.touch.touch_mode and scene.hud.mobile_mode and layout_safe(scene,view),"portrait HUD and four >=48px controls no overlap "+str(phone))
 		for speed in [0.0,30.0]:
 			var car:=scene.game.player
 			car.position=Vector2.ZERO;car.heading=0.0;car.velocity=Vector2(speed,0)
@@ -74,35 +74,40 @@ func go()->void:
 			var controls_y:float=scene.touch.zones.throttle.position.y
 			check(rect.size.x/view.x>0.50 and rect.size.x/view.x<0.88 and rect.position.y>view.y*0.26 and rect.end.y<=controls_y+1.0 and horizon/view.y<0.36,"actual Ferrari large above controls, road-focused "+str(phone)+" "+str(speed))
 			print("Portrait ",phone," speed ",speed," source car ",rect," horizon ",horizon," upper controls ",controls_y)
-		send_touch(scene,1,"throttle",true);send_touch(scene,2,"left",true);send_touch(scene,3,"drift",true);send_touch(scene,4,"rear",true)
+		check(scene.touch.zones.size()==4 and scene.touch.zones.left.position.x<scene.touch.zones.right.position.x and scene.touch.zones.throttle.position.x==scene.touch.zones.brake.position.x and scene.touch.zones.throttle.end.y<scene.touch.zones.brake.position.y and scene.touch.zones.right.end.x<scene.touch.zones.brake.position.x,"four controls in requested positions")
+		send_touch(scene,1,"throttle",true);send_touch(scene,2,"left",true)
 		var state:=scene.touch.state()
-		check(state.throttle==1.0 and state.turn==-1.0 and state.drift and state.rear,"four independent finger actions "+str(phone))
-		send_touch(scene,5,"brake",true)
-		check(scene.touch.state().throttle==0.0 and scene.touch.state().drift,"opposing pedals cancel while drift held")
+		check(state.throttle==1.0 and state.turn==-1.0,"independent steering and gas "+str(phone))
+		send_touch(scene,3,"brake",true)
+		check(scene.touch.state().throttle==0.0 and scene.touch.state().turn==-1.0,"opposing pedals cancel")
 		send_touch(scene,1,"throttle",false)
 		check(scene.touch.state().throttle==-1.0 and scene.touch.state().turn==-1.0,"steer and brake independently")
-		send_touch(scene,5,"brake",false);send_touch(scene,1,"throttle",true)
-		send_touch(scene,3,"drift",false)
-		state=scene.touch.state()
-		check(state.throttle==1.0 and state.turn==-1.0 and not state.drift and state.rear,"release one finger leaves others")
+		send_touch(scene,3,"brake",false);send_touch(scene,1,"throttle",true)
 		var drag:=InputEventScreenDrag.new();drag.index=2;drag.position=scene.touch.zones.right.get_center();scene.touch._input(drag)
-		check(scene.touch.state().turn==1.0,"raw drag switches only steering finger")
+		check(scene.touch.state().turn==1.0 and scene.touch.state().throttle==1.0,"raw drag switches only steering finger")
 		scene.touch.clear_holds()
-		check(scene.touch.state()=={"throttle":0.0,"turn":0.0,"drift":false,"rear":false},"clear all touch holds")
+		check(scene.touch.state()=={"throttle":0.0,"turn":0.0},"clear all touch holds")
 	# Actual Main._physics_process consumes touch state and calls real car.
 	scene.reset()
 	send_touch(scene,1,"throttle",true);send_touch(scene,2,"left",true)
 	for i in 25:scene._physics_process(1.0/60.0)
 	check(scene.game.started and scene.game.player.velocity.length()>1.0 and scene.game.player.steering<0.0,"actual concurrent touch starts solo simulation and steers")
+	# Brake slows the car and does not select reverse at rest.
+	scene.touch.clear_holds()
+	var speed_before:=scene.game.player.velocity.length()
+	send_touch(scene,5,"brake",true)
+	for i in 15:scene._physics_process(1.0/60.0)
+	check(scene.game.player.velocity.length()<speed_before,"touch brake slows the actual car")
+	scene.reset()
+	send_touch(scene,5,"brake",true)
+	for i in 15:scene._physics_process(1.0/60.0)
+	check(not scene.game.started and scene.game.player.velocity.length()==0.0,"brake at rest does not start or reverse")
 	var old_game:=scene.game
-	send_touch(scene,8,"restart",true)
-	check(scene.game!=old_game and not scene.game.started and scene.touch.state().throttle==0.0 and scene.backup.size()==Squad.PLAIN_MOBILE-1,"touch restart resets simulation and clears holds without duplicate render actors")
-	var muted:=scene.sound.muted
-	send_touch(scene,9,"mute",true)
-	check(scene.sound.muted!=muted and scene.hud.muted==scene.sound.muted and scene.touch.muted==scene.sound.muted,"touch mute updates actual audio state")
-	send_touch(scene,10,"rear",true)
-	scene.update_camera(1.0)
-	check(not scene.portrait_camera_active,"touch rear view delegates to original safe chase camera")
+	scene.touch.restart_area=Hud.mobile_result_rect(root.get_visible_rect().size)
+	var tap:=InputEventScreenTouch.new()
+	tap.index=8;tap.pressed=true;tap.position=scene.touch.restart_area.get_center()
+	scene.touch._input(tap)
+	check(scene.game!=old_game and not scene.game.started and scene.touch.state().throttle==0.0 and scene.backup.size()==Squad.PLAIN_MOBILE-1,"result tap resets simulation and clears holds")
 	scene.touch.clear_holds()
 	# Last true fleet unit is represented in nearest/closing
 	# statistics and actual render pool, never mislabelled as roadblock.

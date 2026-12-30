@@ -133,7 +133,6 @@ func _ready() -> void:
 	touch=Touch.new()
 	add_child(touch)
 	touch.restart_requested.connect(func():reset(game.mission,game.damage_capture))
-	touch.mute_requested.connect(toggle_sound)
 	touch.mode_changed.connect(apply_touch_layout)
 	get_viewport().size_changed.connect(refresh_touch_layout)
 	refresh_touch_layout()
@@ -145,7 +144,9 @@ func reset(mission := false, damage_rule := true) -> void:
 	marks.reset()
 	hud.reset_performance()
 	if dry_fx!=null: dry_fx.reset()
-	if touch!=null:touch.clear_holds()
+	if touch!=null:
+		touch.clear_holds()
+		touch.set_round_finished(false)
 	portrait_camera_active=false
 	camera.reset_cinematic_motion()
 	if lens_effect!=null:lens_effect.hide()
@@ -218,9 +219,6 @@ func apply_touch_layout()->void:
 func toggle_sound()->void:
 	sound.muted=not sound.muted
 	hud.muted=sound.muted
-	if touch!=null:
-		touch.muted=sound.muted
-		touch.queue_redraw()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -262,9 +260,13 @@ func _physics_process(dt: float) -> void:
 	var handbrake:=Input.is_key_pressed(KEY_SPACE)
 	if touch!=null and touch.touch_mode:
 		var state:=touch.state()
-		throttle=clampf(throttle+float(state.throttle),-1.0,1.0)
+		# The phone brake stops the car without selecting reverse.
+		var touch_throttle:=float(state.throttle)
+		if touch_throttle<0.0 and game.player.velocity.dot(game.player.forward())<=0.15:
+			touch_throttle=0.0
+		throttle=clampf(throttle+touch_throttle,-1.0,1.0)
 		steer=clampf(steer+float(state.turn),-1.0,1.0)
-		handbrake=handbrake or bool(state.drift)
+		touch.set_round_finished(game.finished(),Hud.mobile_result_rect(get_viewport().get_visible_rect().size) if game.finished() else Rect2())
 	step_simulation(throttle,steer,handbrake,dt)
 
 
@@ -403,15 +405,14 @@ func update_camera(blend: float) -> void:
 	rain.visible = not road_only and not hud.overview
 	var distance := game.nearest_gap() if game.stage==Run.HUNT else 99.0
 	var view:=get_viewport().get_visible_rect().size
-	var mobile_rear:=touch!=null and touch.touch_mode and bool(touch.state().rear)
-	var rear:=mobile_rear or Input.is_key_pressed(KEY_SHIFT)
+	var rear:=Input.is_key_pressed(KEY_SHIFT)
 	var side_key:=Input.is_physical_key_pressed(KEY_Q) or Input.is_physical_key_pressed(KEY_E)
 	var portrait:=plain_asphalt and hud.mobile_mode and view.y>view.x and not hud.overview and not rear and not side_key
 	if portrait:
 		portrait_follow(blend)
 	else:
 		portrait_camera_active=false
-		camera.follow(game.player,hud.overview,blend,distance,not game.started,game.pursuit.state==Pursuit.CAUGHT,1 if mobile_rear else -1)
+		camera.follow(game.player,hud.overview,blend,distance,not game.started,game.pursuit.state==Pursuit.CAUGHT,-1)
 	beacon.update_label(game,camera,hud.overview)
 
 

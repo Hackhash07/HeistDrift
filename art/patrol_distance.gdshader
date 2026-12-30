@@ -3,6 +3,7 @@ render_mode cull_disabled;
 // Lightweight one-surface distant cruiser. Real painted vertex colors,
 // small alternating roof lamps, and an ordered distance dissolve.
 // No omni lights or heat/damage effects added at long range.
+uniform bool wrecked = false;
 uniform float fade_start = 335.0;
 uniform float fade_end = 415.0;
 varying float camera_range;
@@ -35,7 +36,10 @@ void fragment() {
 	vec3 linear_paint = pow(paint,vec3(2.2));
 	float haze_readability = smoothstep(70.0,280.0,camera_range);
 	ALBEDO = mix(linear_paint,clamp(linear_paint*1.09+vec3(0.012),vec3(0.0),vec3(1.0)),haze_readability);
-	ROUGHNESS = 0.52;
+	if (wrecked) {
+		ALBEDO = ALBEDO * vec3(0.48, 0.43, 0.38);
+	}
+	ROUGHNESS = wrecked ? 0.92 : 0.52;
 	METALLIC = 0.04;
 	SPECULAR = 0.24;
 	float red_lamp = float(roof_height>1.72 && paint.r>paint.g*1.8 && paint.r>paint.b*1.8);
@@ -44,4 +48,5 @@ void fragment() {
 	// Emissive roof lens only. No fake world illumination or oversized dots.
 	EMISSION = red_lamp*vec3(1.0,0.035,0.045)*(0.28+1.65*smoothstep(0.45,0.75,wave))
 		+ blue_lamp*vec3(0.04,0.24,1.0)*(0.28+1.65*smoothstep(0.45,0.75,1.0-wave));
+	if (wrecked) EMISSION = vec3(0.0);
 }

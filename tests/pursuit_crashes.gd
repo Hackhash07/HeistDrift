@@ -51,7 +51,7 @@ func run()->void:
 	check(squad.crashes.wrecks.has(0),"wreck remains visible near player")
 	player.position=Vector2(2000,0)
 	squad.step_wreck(0,player,1.0/60.0)
-	check(not squad.crashes.wrecks.has(0) and rear.position.distance_to(player.position)>SquadHiddenRange() and rear.damage==0.0,"wreck restages only beyond view")
+	check(not squad.crashes.wrecks.has(0) and rear.position.distance_to(player.position)>SquadHiddenRange() and rear.damage==0.0 and squad.crashes.archived.size()==1,"wreck persists when police identity restages beyond view")
 	# Exercise ordinary driving and the complete AI collision path.
 	var drive:=Run.new(true,false,true,true,true,true,true,true)
 	for tick in 3600:

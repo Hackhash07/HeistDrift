@@ -45,7 +45,11 @@ var world_sync_pending:=false
 var patrol_batch:MultiMeshInstance3D
 var batch_count:=0
 var batch_poses:Array[Transform3D]=[]
+var wreck_near_pool:Array[Node3D]=[]
+var wreck_batch:MultiMeshInstance3D
+var wreck_material:ShaderMaterial
 const PLAIN_RENDER_RANGE:=340.0 # rival only
+const Profile=preload("res://game/road_profile.gd")
 const PatrolLOD=preload("res://art/patrol_lod.gd")
 const POLICE_RENDER_RANGE:=PatrolLOD.CULL_RANGE
 var initialize_supports:=false
@@ -335,6 +339,77 @@ func sync_patrol_batch()->void:
 	instances.visible_instance_count=count
 	batch_count=count
 
+# Persistent wrecks have their own visual pool. Close wrecks retain the
+# detailed cruiser geometry and damage; distant wrecks share one draw.
+func setup_wreck_batch()->void:
+	if wreck_batch!=null:return
+	wreck_material=ShaderMaterial.new()
+	wreck_material.shader=preload("res://art/patrol_distance.gdshader")
+	wreck_material.set_shader_parameter("wrecked",true)
+	wreck_batch=MultiMeshInstance3D.new()
+	wreck_batch.name="PersistentDistantWrecks"
+	var mm:=MultiMesh.new()
+	mm.transform_format=MultiMesh.TRANSFORM_3D
+	mm.mesh=police.distant.mesh
+	mm.instance_count=32
+	mm.visible_instance_count=0
+	wreck_batch.multimesh=mm
+	wreck_batch.material_override=wreck_material
+	wreck_batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	wreck_batch.custom_aabb=AABB(Vector3(-1000000,-1000,-1000000),Vector3(2000000,2000,2000000))
+	add_child(wreck_batch)
+
+func new_wreck_visual()->Node3D:
+	var node:=Vehicle.new()
+	add_child(node)
+	node.build(true)
+	node.terrain_contact=true
+	node.body_finish.set_shader_parameter("daylight",true)
+	node.body_finish.set_shader_parameter("wrecked",true)
+	node.bar_blue.albedo_color=Color("28282a")
+	node.bar_red.albedo_color=Color("28282a")
+	node.visible=false
+	wreck_near_pool.append(node)
+	return node
+
+func sync_wreck_visuals()->void:
+	var units:Array=[]
+	if plain_asphalt and game.squad!=null:
+		var crashes=game.squad.crashes
+		for index in crashes.wrecks:
+			var unit=game.squad.cars[index]
+			if unit.position.distance_squared_to(game.player.position)<POLICE_RENDER_RANGE*POLICE_RENDER_RANGE:
+				units.append(unit)
+		units.append_array(crashes.nearby_wrecks(game.player.position,POLICE_RENDER_RANGE))
+	var near_count:=0
+	var far_poses:Array[Transform3D]=[]
+	for unit in units:
+		var distance:float=unit.position.distance_to(game.player.position)
+		if distance<47.0:
+			var node= wreck_near_pool[near_count] if near_count<wreck_near_pool.size() else new_wreck_visual()
+			node.visible=true
+			node.sync(unit,0.0)
+			node.blue.light_energy=0.0;node.red.light_energy=0.0
+			node.bar_blue.emission_energy_multiplier=0.0
+			node.bar_red.emission_energy_multiplier=0.0
+			near_count+=1
+		else:
+			var p:Vector2=unit.position
+			var basis:=Basis(Vector3.UP,-unit.heading)*Vehicle.ground_basis(Profile.gradient(p).rotated(-unit.heading))
+			far_poses.append(Transform3D(basis,Vector3(p.x,Profile.height(p),p.y)))
+	for i in range(near_count,wreck_near_pool.size()):wreck_near_pool[i].visible=false
+	if far_poses.is_empty():
+		if wreck_batch!=null:wreck_batch.multimesh.visible_instance_count=0
+		return
+	setup_wreck_batch()
+	var mm:=wreck_batch.multimesh
+	if far_poses.size()>mm.instance_count:
+		var capacity:=mm.instance_count
+		while capacity<far_poses.size():capacity*=2
+		mm.instance_count=capacity
+	for i in far_poses.size():mm.set_instance_transform(i,far_poses[i])
+	mm.visible_instance_count=far_poses.size()
+
 # Only rendering state is changed; no driving/dispatch changes.
 func sync_plain_patrol(node:Node3D,car,pulse:float,cutoff:float)->void:
 	var threshold:=cutoff-5.0 if node.distant.visible else cutoff+5.0
@@ -362,7 +437,7 @@ func sync_world() -> void:
 	beacon.sync(game)
 	player.cargo.visible = game.mission and game.stage != Run.PICKUP
 	police.visible = game.stage == Run.HUNT or (game.hard_mode and game.stage==Run.RETURN)
-	if plain_asphalt:police.visible=police.visible and game.police.position.distance_squared_to(game.player.position)<POLICE_RENDER_RANGE*POLICE_RENDER_RANGE
+	if plain_asphalt:police.visible=police.visible and not game.squad.crashes.wrecks.has(0) and game.police.position.distance_squared_to(game.player.position)<POLICE_RENDER_RANGE*POLICE_RENDER_RANGE
 	player.sync(game.player, pulse)
 	if rival_visual!=null:
 		rival_visual.visible=game.rival!=null and game.rival.gap(game.player)<PLAIN_RENDER_RANGE
@@ -383,7 +458,7 @@ func sync_world() -> void:
 		var node = backup[i]
 		var show := game.hard_mode and (game.stage==Run.HUNT or game.stage==Run.RETURN) and game.squad.active[i+1]
 		var render_range := POLICE_RENDER_RANGE if plain_asphalt else (430.0 if game.metro and not game.mission else 210.0)
-		node.visible = show and game.squad.cars[i+1].position.distance_squared_to(game.player.position)<render_range*render_range
+		node.visible = show and (not plain_asphalt or not game.squad.crashes.wrecks.has(i+1)) and game.squad.cars[i+1].position.distance_squared_to(game.player.position)<render_range*render_range
 		var pose := Vector4(100000,100000,1,0)
 		if node.visible:
 			var car = game.squad.cars[i+1]
@@ -402,6 +477,7 @@ func sync_world() -> void:
 		if i<3 and not game.metro and not road_only: city.road.set_shader_parameter("patrol_%d" % (i+1),pose)
 	initialize_supports=false
 	if patrol_batch!=null:sync_patrol_batch()
+	if plain_asphalt:sync_wreck_visuals()
 	if not road_only:
 		for car in [game.player, game.police]:
 			var param := "runner" if car == game.player else "patrol"

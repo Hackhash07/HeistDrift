@@ -7,11 +7,17 @@ const NEAR_RANGE:=70.0
 const CRASH_RANGE:=55.0
 const SAMPLE_INTERVAL:=0.10
 const WRECK_MIN_TIME:=3.0
+const WRECK_CELL:=64.0
+const Car=preload("res://game/car.gd")
 var near_at:Dictionary={}
 var sample_at:=-INF
 var dodge_time:=-INF
 var wrecks:Dictionary={}
 var spin:Dictionary={}
+# Archived wrecks are world objects and live for the whole run.
+var archived:Array[Car]=[]
+var archive_cells:Dictionary={}
+var collision_cells:Dictionary={}
 var pending:Array[Dictionary]=[]
 var last_time:=-INF
 var last_position:=Vector2.ZERO
@@ -56,6 +62,56 @@ func wreck(i:int,j:int,point:Vector2,time:float,cars:Array,velocity_i:Vector2,ve
 	last_position=point
 	if pending.size()>=16:pending.pop_front()
 	pending.append({"position":point,"time":time,"units":Vector2i(i,j)})
+
+static func wreck_cell(p:Vector2)->Vector2i:
+	return Vector2i(floori(p.x/WRECK_CELL),floori(p.y/WRECK_CELL))
+
+func archive_wreck(unit:Car)->void:
+	var copy:=Car.new()
+	copy.position=unit.position
+	copy.heading=unit.heading
+	copy.parked=true
+	copy.braking=true
+	copy.damage=1.0
+	copy.impact=1.0
+	copy.panel_wear=Vector4.ONE
+	var index:=archived.size()
+	archived.append(copy)
+	var key:=wreck_cell(copy.position)
+	if not archive_cells.has(key):archive_cells[key]=[]
+	archive_cells[key].append(index)
+	# Expand each cell by the collision reach so a moving car only needs
+	# one lookup, including when it straddles a cell boundary.
+	var lo:=wreck_cell(copy.position-Vector2.ONE*5.0)
+	var hi:=wreck_cell(copy.position+Vector2.ONE*5.0)
+	for x in range(lo.x,hi.x+1):
+		for y in range(lo.y,hi.y+1):
+			var cell:=Vector2i(x,y)
+			if not collision_cells.has(cell):collision_cells[cell]=[]
+			collision_cells[cell].append(index)
+
+func nearby_wrecks(point:Vector2,radius:float)->Array[Car]:
+	var result:Array[Car]=[]
+	if archived.is_empty():return result
+	var lo:=wreck_cell(point-Vector2.ONE*radius)
+	var hi:=wreck_cell(point+Vector2.ONE*radius)
+	for x in range(lo.x,hi.x+1):
+		for y in range(lo.y,hi.y+1):
+			var cell:Variant=archive_cells.get(Vector2i(x,y))
+			if cell==null:continue
+			for index in cell:
+				var unit:Car=archived[index]
+				if unit.position.distance_squared_to(point)<=radius*radius:result.append(unit)
+	return result
+
+func collide_archived(unit:Car)->void:
+	if archived.is_empty():return
+	var cell:Variant=collision_cells.get(wreck_cell(unit.position))
+	if cell==null:return
+	for index in cell:
+		var other:=archived[index]
+		if unit.position.distance_squared_to(other.position)<23.0:
+			unit.separate(other)
 
 func take_events()->Array[Dictionary]:
 	var events:=pending

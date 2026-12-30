@@ -1026,7 +1026,10 @@ func step_wreck(index:int,player:Car,dt:float)->void:
 	unit.advance(dt)
 	if player.position.distance_squared_to(unit.position)<OVERLAP_REACH_SQ:
 		collide_player(index,player)
-	if elapsed-float(crashes.wrecks[index])<crashes.WRECK_MIN_TIME or unit.position.distance_to(player.position)<DISPATCH_HIDDEN_RANGE+20.0:return
+	if elapsed-float(crashes.wrecks[index])<crashes.WRECK_MIN_TIME or unit.velocity.length()>0.2 or unit.position.distance_to(player.position)<DISPATCH_HIDDEN_RANGE+20.0:return
+	# Preserve the stopped wreck at its actual world position before
+	# recycling the police identity outside the visible range.
+	crashes.archive_wreck(unit)
 	var direction:=player.forward()
 	unit.position=player.position-direction*(620.0+float(index%7)*14.0)+direction.orthogonal()*float(index%5-2)*18.0
 	unit.heading=direction.angle()
@@ -1215,6 +1218,10 @@ func step(player: Car, dt: float) -> void:
 			if not active[i]:continue
 			for j in range(i+1,cars.size()):
 				if active[j] and cars[i].position.distance_squared_to(cars[j].position)<(OVERLAP_REACH_SQ if metro else 25.0): cars[i].separate(cars[j])
+	if not crashes.archived.is_empty():
+		crashes.collide_archived(player)
+		for i in mobile_count:
+			if active[i] and not crashes.wrecks.has(i):crashes.collide_archived(cars[i])
 	if mobile_count>CORE:
 		formation.track(seen_count>0,team.last_seen,latest_velocity,dt)
 	if plain_asphalt and mobile_count>MOBILE:

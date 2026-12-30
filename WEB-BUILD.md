@@ -10,7 +10,7 @@ Graphics update: solar-aligned golden daylight, graded photographic sky, realist
 
 Desktop keyboard: W/S or up/down drive/brake; A/D or left/right steer; Space drift; Shift rear camera; Q/E side view; R restart; M mute; Tab radar. Phone: hold LEFT and RIGHT on the lower left to steer. Hold GAS above BRAKE on the lower right to accelerate or brake. Steering and pedals support simultaneous touches. Tap the end-of-round message to restart.
 
-A sharp dodge at speed can make nearby police cars collide. A hard physical collision within the dodge window wrecks both cars. Turbulent fire rises from the impact, followed by drifting smoke and brief sparks. The blast causes no damage to the player. Wrecks remain physical until they can be restaged beyond view.
+A sharp dodge at speed can make nearby police cars collide. A hard physical collision within the dodge window wrecks both cars. Turbulent fire rises from the impact, followed by drifting smoke and brief sparks. The blast causes no damage to the player. Wrecks remain at their world locations as physical obstacles until the game restarts. Replacement police can enter from beyond view.
 
 ## Hosting and limitations
 

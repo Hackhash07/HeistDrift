@@ -12,6 +12,7 @@ uniform vec4 panel_wear=vec4(0.0);
 uniform mat4 body_inverse;
 uniform bool daylight = false;
 uniform bool patrol_livery=false;
+uniform bool wrecked=false;
 uniform float dent_depth=0.045;
 varying vec3 wp;
 void vertex(){
@@ -94,4 +95,16 @@ void fragment(){
 		if(daylight) CLEARCOAT=(glazing ? 0.20 : 0.69)*(1.0-wear);
 		EMISSION*=1.0-wear;
 	}
+	if (wrecked && !glazing) {
+		// Soot and heat damage stay fixed to the body panels.
+		vec3 q = (body_inverse * vec4(wp, 1.0)).xyz;
+		float patches = 0.5 + 0.25 * sin(q.x * 5.1 + q.z * 3.8)
+			+ 0.25 * sin(q.z * 8.7 - q.y * 6.2 + q.x * 2.3);
+		float ends = smoothstep(0.75, 1.95, abs(q.x));
+		float soot = smoothstep(0.18, 0.82, patches * 0.55 + ends * 0.60);
+		ALBEDO = mix(ALBEDO * 0.63, vec3(0.035, 0.029, 0.024), soot * 0.87);
+		ROUGHNESS = mix(0.74, 0.96, soot);
+		CLEARCOAT = 0.10 * (1.0 - soot);
+	}
+
 }

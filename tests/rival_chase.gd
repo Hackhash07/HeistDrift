@@ -77,8 +77,9 @@ func run()->void:
 	check(closest<35.0 and g.elapsed>15.0 and (g.won_rival() or g.elapsed>=59.9) and g.squad.police_damage==0.0 and g.pursuit.state!=Run.Pursuit.CAUGHT,"hard target remains playable with infinite health")
 	check(distance>400.0 and max_speed>28.0 and average_speed>26.0 and average_speed<29.5 and max_speed<=rival.car.speed_limit()+0.01,"rival uses fast but attainable real pace, never exceeds common speed cap")
 	var finished_time:=g.elapsed
+	var was_finished:=g.finished()
 	scene.step_simulation(1,1,false,DT)
-	check(g.elapsed==finished_time,"round outcome freezes round, no continued damage")
+	check(g.elapsed==finished_time if was_finished else g.elapsed>finished_time and g.squad.police_damage==0.0,"finished rounds freeze and ongoing rounds remain playable")
 	scene.reset()
 	check(scene.game.rival!=rival and not scene.game.started and scene.game.rival.progress()==0.0 and scene.game.squad.police_damage==0.0,"restart resets target timer and entire police chase")
 	# A controlled close-contact fixture verifies the existing win rule

@@ -41,6 +41,7 @@ const DAMAGE_COOLDOWN := 0.65
 const DAMAGE_MIN_CLOSING := 0.8
 var damage_capture := false
 var player_invulnerable := false
+var adaptive_pursuit := false
 var police_damage := 0.0
 var damage_budget := DAMAGE_BURST
 var last_damage_at: Array[float] = []
@@ -110,6 +111,10 @@ var intercept_targets: Array[Vector2] = []
 var pending_velocity := Vector2.ZERO
 var radio_velocity := Vector2.ZERO
 var latest_velocity := Vector2.ZERO
+var pending_turn_rate := 0.0
+var radio_turn_rate := 0.0
+var latest_turn_rate := 0.0
+var latest_report := Vector2.ZERO
 var sweeps: Array[int] = []
 var cars: Array[Car] = []
 var drivers: Array[Chaser] = []
@@ -123,6 +128,36 @@ var pending_report := Vector2.ZERO
 var pending_at := -INF
 var radio_report := Vector2.ZERO
 var radio_at := -INF
+
+# Extrapolate a visible turn for a short time, then continue along its
+# tangent. Each role aims at a different part of the predicted corridor.
+func adaptive_goal(index:int, unit:Car, sample:Vector2, motion:Vector2, turn_rate:float, age:float)->Vector2:
+	var role:=index%5
+	var distance:=unit.position.distance_to(sample)
+	var horizon:=clampf(distance/maxf(drivers[index].cruise+motion.length(),1.0),0.35,2.8)
+	if role==3:horizon*=0.45
+	if role==4:horizon*=0.70
+	var duration:=minf(4.8,horizon+clampf(age,0.0,RADIO_TTL))
+	var point:=sample
+	var velocity:=motion
+	var remaining:=duration
+	var rate:=clampf(turn_rate,-0.95,0.95)
+	var turn_time:=minf(duration,1.5)
+	while turn_time>0.0001:
+		var slice:=minf(0.25,turn_time)
+		point+=velocity.rotated(rate*slice*0.5)*slice
+		velocity=velocity.rotated(rate*slice)
+		rate*=exp(-slice*0.85)
+		turn_time-=slice
+		remaining-=slice
+	point+=velocity*remaining
+	if velocity.length()>1.0:
+		var axis:=velocity.normalized()
+		var side:=Vector2(-axis.y,axis.x)
+		if role==0 or role==1:point+=side*(4.5 if role==0 else -4.5)
+		elif role==3:point-=axis*4.0
+		elif role==4:point+=side*(2.5 if index%2==0 else -2.5)
+	return point
 
 var radio_following: Array[bool] = []
 var yielding: Array[bool] = []
@@ -1065,6 +1100,7 @@ func step(player: Car, dt: float) -> void:
 		radio_at = pending_at
 		radio_report = pending_report
 		radio_velocity = pending_velocity
+		radio_turn_rate=pending_turn_rate
 		pending_at = -INF
 	if pressure_director:
 		wave_step(player)
@@ -1101,7 +1137,10 @@ func step(player: Car, dt: float) -> void:
 			seen_count += 1
 			own_sight_at[i] = elapsed
 			team.last_seen = eye.last_seen
-			if i<CORE or seen_count==1:latest_velocity = eye.observed_velocity
+			if i<CORE or seen_count==1:
+				latest_velocity = eye.observed_velocity
+				latest_turn_rate=eye.observed_turn_rate
+				latest_report=eye.last_seen
 		caught = caught or eye.state==Pursuit.CAUGHT
 		contact = maxf(contact,eye.contact_time)
 		# A unit reaching its individual blind timer must continue game search;
@@ -1204,6 +1243,18 @@ func step(player: Car, dt: float) -> void:
 			report=wave_lane_target(i)
 			intercepting[i]=true
 			intercept_targets[i]=report
+		# Keep some patrols on their assigned routes while nearby units
+		# adapt to observed turns. Radio reports carry their original age.
+		if adaptive_pursuit and plain_asphalt and damage_capture and not ambient_patrol[i] and (i<CORE or i%3==0):
+			var visual:=eye.state==Pursuit.CHASING
+			if visual or radio_following[i]:
+				var sample:=eye.last_seen if visual else radio_report
+				var motion:=eye.observed_velocity if visual else radio_velocity
+				var rate:=eye.observed_turn_rate if visual else radio_turn_rate
+				if motion.length()>5.0 and unit.position.distance_to(sample)<190.0:
+					report=adaptive_goal(i,unit,sample,motion,rate,0.0 if visual else elapsed-radio_at)
+					intercepting[i]=true
+					intercept_targets[i]=report
 		if line_intercepts and plain_asphalt and mobile_count>MOBILE and wave_active[i]:
 			if eye.state==Pursuit.CHASING and crossing.consider(i,unit,eye,elapsed):
 				crossing.start_hits=damaging_hits
@@ -1233,8 +1284,9 @@ func step(player: Car, dt: float) -> void:
 		crossing.observe(latest_velocity if seen_count>0 else Vector2.ZERO,dt)
 	if seen_count>0 and pending_at == -INF:
 		pending_at = elapsed
-		pending_report = team.last_seen
+		pending_report = latest_report if adaptive_pursuit else team.last_seen
 		pending_velocity = latest_velocity
+		pending_turn_rate=latest_turn_rate
 	team.contact_time = contact
 	team.sweeping = any_sweep
 	team.unseen_time = 0.0 if seen_count>0 else team.unseen_time+dt

@@ -35,6 +35,7 @@ func run()->void:
 	for tick in 30:scene.step_simulation(0,0,false,DT)
 	check(not g.started and rival.car.position==start and g.elapsed==0.0,"rival waits for actual player start")
 	var baseline:=Run.new(true,false,true,true,true,true,true,true,true,true)
+	baseline.squad.adaptive_pursuit=true
 	var same:=true
 	var max_speed:=0.0
 	var distance:=0.0

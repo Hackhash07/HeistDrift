@@ -115,6 +115,7 @@ func run()->void:
 	scene.reset()
 	g=scene.game
 	var reference:=Run.new(true,false,true,true,true,true,true,true,true,true)
+	reference.squad.adaptive_pursuit=true
 	var same:=true
 	var travel:=0.0
 	var previous:=g.player.position

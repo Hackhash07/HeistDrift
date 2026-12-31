@@ -14,6 +14,7 @@ const ESCAPED := 3
 
 var observed_direction := Vector2.ZERO
 var observed_velocity := Vector2.ZERO
+var observed_turn_rate := 0.0
 var vision_range := RANGE
 var search_point := Vector2.ZERO
 var sweeping := false
@@ -45,9 +46,14 @@ func observe(origin: Vector2, facing: Vector2, target: Vector2, dt: float, conta
 		return
 	if sees(origin, facing, target, district, vision_range, open_view):
 		if state == CHASING and dt>0.0 and last_seen.distance_to(target)<1.0:
+			var previous_velocity:=observed_velocity
 			observed_velocity = observed_velocity.lerp((target-last_seen)/dt,0.20)
+			if previous_velocity.length()>5.0 and observed_velocity.length()>5.0:
+				var measured:=clampf(previous_velocity.angle_to(observed_velocity)/dt,-1.4,1.4)
+				observed_turn_rate=lerpf(observed_turn_rate,measured,clampf(dt*5.0,0.0,1.0))
 		elif state == LOST:
 			observed_velocity = Vector2.ZERO
+			observed_turn_rate=0.0
 		if state == CHASING and dt > 0.0 and last_seen.distance_to(target) < 1.0:
 			observed_direction = observed_direction.lerp((target-last_seen).normalized(),0.22)
 		elif state == LOST:

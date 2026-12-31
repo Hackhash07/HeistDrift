@@ -167,6 +167,7 @@ func reset(mission := false, damage_rule := true) -> void:
 	camera.reset_cinematic_motion()
 	if lens_effect!=null:lens_effect.hide()
 	game = Run.new(true, mission,hard_mode,expanded,true,damage_rule,road_only,plain_asphalt,true,true)
+	if game.squad!=null:game.squad.adaptive_pursuit=true
 	if plain_asphalt and rival_enabled:game.enable_rival()
 	hud.game = game
 	ensure_police_pool()

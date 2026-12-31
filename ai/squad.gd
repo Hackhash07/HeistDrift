@@ -40,6 +40,7 @@ const DAMAGE_REFILL := 0.14
 const DAMAGE_COOLDOWN := 0.65
 const DAMAGE_MIN_CLOSING := 0.8
 var damage_capture := false
+var player_invulnerable := false
 var police_damage := 0.0
 var damage_budget := DAMAGE_BURST
 var last_damage_at: Array[float] = []
@@ -984,6 +985,10 @@ func friendly_limit(index: int) -> float:
 func collide_player(index: int, player: Car) -> void:
 	if not active[index]: return
 	var closing := player.separate(cars[index])
+	if player_invulnerable:
+		player.damage=0.0
+		player.panel_wear=Vector4.ZERO
+		return
 	if plain_asphalt and damage_capture:player.damage=police_damage
 	if not damage_capture or police_damage>=DAMAGE_CAP or closing<=DAMAGE_MIN_CLOSING: return
 	if elapsed-last_damage_at[index]<DAMAGE_COOLDOWN or damage_budget<0.004: return
@@ -1233,7 +1238,7 @@ func step(player: Car, dt: float) -> void:
 	team.contact_time = contact
 	team.sweeping = any_sweep
 	team.unseen_time = 0.0 if seen_count>0 else team.unseen_time+dt
-	if (damage_capture and police_damage>=DAMAGE_CAP) or (not damage_capture and caught):
+	if not player_invulnerable and ((damage_capture and police_damage>=DAMAGE_CAP) or (not damage_capture and caught)):
 		team.state = Pursuit.CAUGHT
 	elif seen_count>0:
 		team.state = Pursuit.CHASING

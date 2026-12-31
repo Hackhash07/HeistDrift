@@ -31,6 +31,7 @@ var road_only := false
 var plain_asphalt := false
 var hard_mode := false
 var damage_capture := false
+var player_invulnerable := false
 var squad: Squad
 var route: Array[Vector2] = []
 var nav_refresh := 0.0
@@ -42,13 +43,14 @@ var escape_notice := 0.0
 var capture_speed := 0.0
 
 
-func _init(district := false, heist := false, hard := false, expanded := false, sport_dynamics := true, damage_rule := true, dry_open_road := false, uninterrupted := false,containment:=true) -> void:
+func _init(district := false, heist := false, hard := false, expanded := false, sport_dynamics := true, damage_rule := true, dry_open_road := false, uninterrupted := false,containment:=true, immortal:=false) -> void:
 	metro = expanded and hard and district
 	road_only = dry_open_road and metro and not heist
 	plain_asphalt=uninterrupted and road_only
 	if metro and not plain_asphalt: traffic=Traffic.new()
 	mission = heist
 	damage_capture = metro and not heist and damage_rule
+	player_invulnerable=immortal
 	hard_mode = hard and district
 	player.wet_road = hard_mode and not road_only
 	player.sport = metro and not heist and sport_dynamics
@@ -66,6 +68,7 @@ func _init(district := false, heist := false, hard := false, expanded := false, 
 	police.heading = PI
 	if hard_mode:
 		squad = Squad.new(police,driver,pursuit,metro)
+		squad.player_invulnerable=player_invulnerable
 		if metro and not road_only: squad.traffic_cars=traffic.cars
 		if road_only:
 			squad.contain=containment
@@ -165,6 +168,9 @@ func step(throttle: float, turn: float, brake: bool, dt: float) -> void:
 		nav_refresh -= dt
 		if nav_refresh <= 0.0:
 			navigate()
+	if player_invulnerable:
+		player.damage=0.0
+		player.panel_wear=Vector4.ZERO
 
 
 func escape_seconds() -> float:

@@ -47,15 +47,15 @@ func run()->void:
 	check(scene.world_sync_pending and scene.player.position.x==initial.x,"physics defers visual synchronization")
 	scene._process(DT)
 	check(not scene.world_sync_pending and absf(scene.player.position.x-scene.game.player.position.x)<0.0001,"render frame synchronizes latest physics pose")
-	# The web batch uses the very same mesh and transforms as the individual
-	# far nodes, while close nodes and simulation remain independent.
-	scene.setup_patrol_batch()
+	# Record the original scene-tree transforms before enabling batching.
 	scene.sync_world()
-	var batch:MultiMesh=scene.patrol_batch.multimesh
 	var expected:Array[Transform3D]=[]
 	if scene.police.visible and scene.police.distant.visible:expected.append(scene.police.distant.global_transform)
 	for node in scene.backup:
 		if node.visible and node.distant.visible:expected.append(node.distant.global_transform)
+	scene.setup_patrol_batch()
+	scene.sync_world()
+	var batch:MultiMesh=scene.patrol_batch.multimesh
 	var matching:bool=batch.mesh==scene.police.distant.mesh and batch.visible_instance_count==expected.size() and expected.size()>0
 	for i in expected.size():
 		matching=matching and scene.batch_poses[i].is_equal_approx(expected[i])
@@ -69,6 +69,17 @@ func run()->void:
 	unit.position=scene.game.player.position+Vector2(12,0)
 	scene.sync_world()
 	check(scene.backup[0].visible and scene.backup[0].chassis.visible and not scene.backup[0].distant.visible,"close patrol retains its detailed model")
+	var detail=scene.patrol_detail_batch
+	check(detail.groups.size()==scene.Vehicle.police_box_sources.size() and detail.groups.size()>0,"all static detail materials have a batch")
+	var preserved:=true
+	for key in scene.backup[0].police_box_parts:
+		var original:MultiMeshInstance3D=scene.backup[0].police_box_parts[key]
+		var merged:MultiMesh=detail.groups[key]
+		preserved=preserved and not original.visible and merged.mesh.surface_get_material(0)!=null
+		preserved=preserved and merged.visible_instance_count==scene.close_patrol_poses.size()
+	check(preserved,"close static parts retain materials and use the shared batch")
+	check(scene.close_patrol_poses.has(scene.backup[0].chassis.global_transform),"close batch follows the actual chassis")
+	check(scene.backup[0].bar_blue!=null and scene.backup[0].bar_red!=null,"animated light materials remain independent")
 
 	scene.queue_free()
 	await process_frame

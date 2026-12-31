@@ -22,7 +22,8 @@ func box(pos: Vector3, size: Vector3, paint: String, glow := 0.0, yaw := 0.0) ->
 	batches[key].append(frame * Transform3D(basis, pos))
 
 
-func build(parent: Node3D, override: Material = null) -> void:
+func build(parent: Node3D, override: Material = null) -> Dictionary:
+	var parts:Dictionary={}
 	for key in batches:
 		var cube := BoxMesh.new()
 		cube.material = override if override != null else materials[key]
@@ -35,3 +36,5 @@ func build(parent: Node3D, override: Material = null) -> void:
 		var part := MultiMeshInstance3D.new()
 		part.multimesh = group
 		parent.add_child(part)
+		parts[key]=part
+	return parts

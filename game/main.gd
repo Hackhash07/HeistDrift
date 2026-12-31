@@ -43,6 +43,8 @@ var lens_requested:=OS.get_cmdline_user_args().has("--cinematic") and not OS.has
 var web_resize_left:=0.0
 var world_sync_pending:=false
 var patrol_batch:MultiMeshInstance3D
+var patrol_detail_batch:Node3D
+var close_patrol_poses:Array[Transform3D]=[]
 var batch_count:=0
 var batch_poses:Array[Transform3D]=[]
 var wreck_near_pool:Array[Node3D]=[]
@@ -314,6 +316,25 @@ func setup_patrol_batch()->void:
 	# Instances are world-space and may be anywhere on the open road.
 	patrol_batch.custom_aabb=AABB(Vector3(-1000000,-1000,-1000000),Vector3(2000000,2000,2000000))
 	add_child(patrol_batch)
+	setup_patrol_detail_batch()
+
+func setup_patrol_detail_batch()->void:
+	if patrol_detail_batch!=null:return
+	patrol_detail_batch=preload("res://art/patrol_detail_batch.gd").new()
+	add_child(patrol_detail_batch)
+	patrol_detail_batch.setup(Vehicle.police_box_sources,Run.Squad.PLAIN_MOBILE)
+
+func sync_patrol_detail_batch()->void:
+	if patrol_detail_batch==null:return
+	close_patrol_poses.clear()
+	if police.visible and police.chassis.visible:
+		police.enable_box_batch()
+		close_patrol_poses.append(police.chassis.global_transform)
+	for node in backup:
+		if node.visible and node.chassis.visible:
+			node.enable_box_batch()
+			close_patrol_poses.append(node.chassis.global_transform)
+	patrol_detail_batch.sync_poses(close_patrol_poses)
 
 func sync_patrol_batch()->void:
 	if patrol_batch==null:return
@@ -324,20 +345,29 @@ func sync_patrol_batch()->void:
 	if police.distant!=null:
 		if police.distant.layers!=0:police.distant.layers=0
 		if police.visible and police.distant.visible:
-			var pose:=police.distant.global_transform
+			var pose:=distant_patrol_pose(game.police)
 			batch_poses.append(pose)
 			instances.set_instance_transform(count,pose)
 			count+=1
-	for node in backup:
+	for i in backup.size():
+		var node=backup[i]
 		if node.distant==null:continue
 		if node.distant.layers!=0:node.distant.layers=0
 		if node.visible and node.distant.visible and count<instances.instance_count:
-			var pose:Transform3D=node.distant.global_transform
+			var pose:=distant_patrol_pose(game.squad.cars[i+1])
 			batch_poses.append(pose)
 			instances.set_instance_transform(count,pose)
 			count+=1
 	instances.visible_instance_count=count
 	batch_count=count
+
+# The batched mesh lives in world space. Calculate the same transform as
+# Vehicle.sync_patrol without updating a hidden scene-tree hierarchy.
+func distant_patrol_pose(car)->Transform3D:
+	var p:Vector2=car.position
+	var heading:float=car.heading
+	var basis:=Basis(Vector3.UP,-heading)*Vehicle.ground_basis(Profile.gradient(p).rotated(-heading))
+	return Transform3D(basis,Vector3(p.x,Profile.height(p),p.y))
 
 # Persistent wrecks have their own visual pool. Close wrecks retain the
 # detailed cruiser geometry and damage; distant wrecks share one draw.
@@ -414,6 +444,18 @@ func sync_wreck_visuals()->void:
 func sync_plain_patrol(node:Node3D,car,pulse:float,cutoff:float)->void:
 	var threshold:=cutoff-5.0 if node.distant.visible else cutoff+5.0
 	var far_away:bool=car.position.distance_squared_to(game.player.position)>threshold*threshold
+	if far_away and patrol_batch!=null:
+		# The batch supplies the world transform for distant cars. Keep the
+		# original nodes ready for the next close transition.
+		if not node.distant.visible:
+			node.distant.visible=true
+			node.chassis.visible=false
+			for wheel in node.wheels:wheel.visible=false
+			node.blue.light_energy=0.0
+			node.red.light_energy=0.0
+		node.previous=car.position
+		node.previous_heading=car.heading
+		return
 	if initialize_supports and far_away:node.sync_ground_pose(car)
 	node.sync_patrol(car,pulse,far_away)
 
@@ -476,7 +518,9 @@ func sync_world() -> void:
 			node.sync_ground_pose(game.squad.cars[i+1])
 		if i<3 and not game.metro and not road_only: city.road.set_shader_parameter("patrol_%d" % (i+1),pose)
 	initialize_supports=false
-	if patrol_batch!=null:sync_patrol_batch()
+	if patrol_batch!=null:
+		sync_patrol_batch()
+		sync_patrol_detail_batch()
 	if plain_asphalt:sync_wreck_visuals()
 	if not road_only:
 		for car in [game.player, game.police]:

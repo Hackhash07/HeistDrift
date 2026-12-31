@@ -30,6 +30,10 @@ static var lamp_paint:StandardMaterial3D
 static var tire_paint:StandardMaterial3D
 static var rim_paint:StandardMaterial3D
 static var dry_police_tire:ShaderMaterial
+# Shared source transforms for the identical static police box components.
+static var police_box_sources:Dictionary={}
+var police_box_parts:Dictionary={}
+var boxes_batched:=false
 # Optional visual contact only; the authoritative car remains 2D.
 var terrain_contact:=false
 var wheel_anchors:Array[Vector2]=[]
@@ -232,7 +236,19 @@ func build(is_police: bool) -> void:
 		build_case()
 	badge("HD  077",Vector3(-2.468,0.551,0),0,0.00179,"131625")
 	brakes.build(stops)
-	b.build(chassis)
+	var box_parts:=b.build(chassis)
+	if is_police:
+		for key in box_parts:
+			# These two materials animate independently on each light bar.
+			if b.materials[key]==bar_blue or b.materials[key]==bar_red:continue
+			police_box_parts[key]=box_parts[key]
+			if not police_box_sources.has(key):
+				police_box_sources[key]={"mesh":box_parts[key].multimesh.mesh,"poses":b.batches[key]}
+
+func enable_box_batch()->void:
+	if boxes_batched:return
+	boxes_batched=true
+	for part in police_box_parts.values():part.visible=false
 
 
 # Retain silhouette, livery, brake lamps and light bar at distance.

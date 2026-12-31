@@ -160,7 +160,7 @@ func _draw() -> void:
 		title="TARGET CAUGHT" if game.won_rival() else ("VEHICLE DISABLED" if game.finished() else ("CRITICAL DAMAGE" if fill>=0.75 else ("POLICE SEARCHING" if p.state==Pursuit.LOST else "POLICE PURSUIT")))
 		hint="POLICE DAMAGE    %.1f / 100" % damage_pct
 		if game.player_invulnerable and not game.finished():
-			hint="INFINITE HEALTH"
+			hint="HEALTH    999999999"
 		if game.started and not game.finished() and game.elapsed-game.squad.latest_damage_time<0.9:
 			hint+="  +%.1f" % (game.squad.latest_damage_amount*100.0)
 	if overview:
@@ -429,7 +429,7 @@ func draw_mobile()->void:
 	var right:=top.end.x-10*u
 	var y:=top.position.y
 	mobile_text(Vector2(left,y+15*u),"HEALTH" if game.player_invulnerable else "DAMAGE",11,u,MUTED)
-	mobile_text(Vector2(left,y+36*u),"∞" if game.player_invulnerable else "%d / 100"%floori(damage*100.0),18,u,damage_color)
+	mobile_text(Vector2(left,y+36*u),"999999999" if game.player_invulnerable else "%d / 100"%floori(damage*100.0),11 if game.player_invulnerable else 18,u,damage_color)
 	var track:=Rect2(left,y+43*u,86*u,6*u)
 	draw_rect(track,Color("2c4153"));draw_rect(Rect2(track.position,Vector2(track.size.x*(1.0 if game.player_invulnerable else damage),track.size.y)),damage_color)
 	if game.rival!=null:

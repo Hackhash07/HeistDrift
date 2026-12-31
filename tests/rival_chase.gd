@@ -34,7 +34,7 @@ func run()->void:
 	check(absf((start-g.player.position).dot(forward)-Rival.START_GAP)<0.001 and rival.gap(g.player)>=Rival.START_GAP and rival.gap(g.player)<Rival.START_GAP+1.0,"target spawns once clearly ahead at fair gap")
 	for tick in 30:scene.step_simulation(0,0,false,DT)
 	check(not g.started and rival.car.position==start and g.elapsed==0.0,"rival waits for actual player start")
-	var baseline:=Run.new(true,false,true,true,true,true,true,true)
+	var baseline:=Run.new(true,false,true,true,true,true,true,true,true,true)
 	var same:=true
 	var max_speed:=0.0
 	var distance:=0.0
@@ -73,7 +73,7 @@ func run()->void:
 		if g.finished():break
 	var average_speed:=speed_sum/maxi(1,speed_samples)
 	print("Hard chase: time ",g.elapsed,"s police damage ",g.squad.police_damage," closest ",closest,"m target path ",distance,"m max ",max_speed,"m/s mean after 3s ",average_speed)
-	check(g.finished() and closest<35.0 and g.elapsed>15.0 and (g.won_rival() or g.squad.police_damage>=1.0),"hard target permits substantial closing without unearned instant victory; actual win or police defeat")
+	check(closest<35.0 and g.elapsed>15.0 and (g.won_rival() or g.elapsed>=59.9) and g.squad.police_damage==0.0 and g.pursuit.state!=Run.Pursuit.CAUGHT,"hard target remains playable with infinite health")
 	check(distance>400.0 and max_speed>28.0 and average_speed>26.0 and average_speed<29.5 and max_speed<=rival.car.speed_limit()+0.01,"rival uses fast but attainable real pace, never exceeds common speed cap")
 	var finished_time:=g.elapsed
 	scene.step_simulation(1,1,false,DT)

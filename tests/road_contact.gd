@@ -114,7 +114,7 @@ func run()->void:
 	# contact nor camera/particle projection can alter the arcade result.
 	scene.reset()
 	g=scene.game
-	var reference:=Run.new(true,false,true,true,true,true,true,true)
+	var reference:=Run.new(true,false,true,true,true,true,true,true,true,true)
 	var same:=true
 	var travel:=0.0
 	var previous:=g.player.position

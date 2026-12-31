@@ -113,7 +113,7 @@ func run()->void:
 		if tick%120==0:await process_frame
 		if g.finished():break
 	print("Plain slow-driver capture ",g.elapsed,"s ",g.squad.police_damage," damage, ",g.squad.damaging_hits," hits")
-	check(g.finished() and g.pursuit.state==Pursuit.CAUGHT and g.squad.police_damage==1.0 and g.elapsed>3.0,"actual slow-driver capture after full damage")
+	check(not g.finished() and g.pursuit.state!=Pursuit.CAUGHT and g.squad.police_damage==0.0 and g.player.damage==0.0 and g.elapsed>3.0,"slow driver survives police contact with infinite health")
 	scene.reset()
 	check(scene.game.plain_asphalt and scene.game.squad.police_damage==0.0 and scene.game.squad.count_active()==Squad.PLAIN_MOBILE,"restart stays open asphalt")
 	print(checks," plain asphalt checks, ",failures," failures")
